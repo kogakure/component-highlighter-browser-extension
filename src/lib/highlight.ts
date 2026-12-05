@@ -54,9 +54,13 @@ function clear(): void {
 	labels = [];
 }
 
-function highlight(set: HighlightSet, attr: string, showInfo: boolean): void {
-	const selector = buildSelector(set.mode, attr, set.selectedComponent, set.customComponentSearch);
-	document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+function highlight(
+	set: HighlightSet,
+	attr: string,
+	showInfo: boolean,
+	matches: NodeListOf<HTMLElement>
+): void {
+	matches.forEach((el) => {
 		el.classList.add('highlighted-component');
 		el.style.setProperty('--highlight-color', set.highlightColor);
 		el.style.setProperty('--ch-outline-style', set.outlineStyle);
@@ -95,8 +99,16 @@ export function render({
 	for (const set of sets) {
 		const attr = set.dataAttribute || 'data-component';
 		const elements = document.querySelectorAll(`[${CSS.escape(attr)}]`);
-		stats[set.id] = { count: elements.length, list: getUniqueComponents(elements, attr) };
-		if (activated && set.enabled) highlight(set, attr, showInfo);
+		const selector = buildSelector(
+			set.mode,
+			attr,
+			set.selectedComponent,
+			set.customComponentSearch
+		);
+		const matches = document.querySelectorAll<HTMLElement>(selector);
+		// The count is what the set highlights; the list keeps every value for the value list.
+		stats[set.id] = { count: matches.length, list: getUniqueComponents(elements, attr) };
+		if (activated && set.enabled) highlight(set, attr, showInfo, matches);
 	}
 	syncCustomCSS(activated ? customCSS : '');
 	return stats;

@@ -87,7 +87,7 @@ describe('popup', () => {
 		flushSync();
 		const search = $<HTMLInputElement>('input[type="text"]');
 		search.value = 'Btn';
-		search.dispatchEvent(new Event('change', { bubbles: true }));
+		search.dispatchEvent(new Event('input', { bubbles: true }));
 		await vi.waitFor(async () =>
 			expect((await storedSets())[0]).toMatchObject({
 				mode: 'custom',

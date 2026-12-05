@@ -53,6 +53,22 @@ describe('render', () => {
 		expect(document.querySelector('style[data-custom-css]')).toBeNull();
 	});
 
+	it('counts what a search highlights, in any case, and lists every value', () => {
+		document.body.innerHTML = `
+			<div data-component="ProductCard"></div>
+			<div data-component="CardHeader"></div>
+			<div data-component="Button"></div>`;
+		const set = makeSet({ mode: 'custom', customComponentSearch: 'card' });
+		const stats = render({ activated: true, sets: [set] });
+		expect(highlighted().map((el) => el.getAttribute('data-component'))).toEqual([
+			'ProductCard',
+			'CardHeader'
+		]);
+		expect(stats).toEqual({
+			[set.id]: { count: 2, list: ['Button', 'CardHeader', 'ProductCard'] }
+		});
+	});
+
 	it('outlines matches in the set style, applies custom CSS, and labels all but SVG', () => {
 		const set = makeSet({ highlightColor: '#ff0000', outlineStyle: 'dashed', outlineWidth: 3 });
 		render({ activated: true, sets: [set], customCSS: 'p{}', showInfo: true });
