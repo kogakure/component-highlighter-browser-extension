@@ -21,6 +21,7 @@
 	let status = $state<'' | 'saving' | 'saved'>('');
 	let customColorOpen = $state(false);
 	let previewLabel = $state(false);
+	let importError = $state('');
 	let fileInput: HTMLInputElement;
 
 	const active = $derived(sets.find((s) => s.id === activeId) ?? sets[0]!);
@@ -123,8 +124,9 @@
 		try {
 			result = parseImport(JSON.parse(await file.text()));
 		} catch {
-			// Not JSON. Ignored like in 1.2.0; SI-612 adds an error message.
+			// Not JSON; reported below like any other invalid file.
 		}
+		importError = result ? '' : `${file.name} isn't a valid settings file. Nothing was changed.`;
 		if (!result) return;
 		sets = result.sets;
 		customCSS = result.customCSS;
@@ -414,6 +416,7 @@
 					Import settings
 				</button>
 				<input type="file" accept=".json" hidden bind:this={fileInput} onchange={importSettings} />
+				<span class="import-error" role="alert">{importError}</span>
 			</div>
 		</section>
 
