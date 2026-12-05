@@ -12,6 +12,7 @@ pnpm check      # wxt prepare && svelte-check
 pnpm test       # Vitest; src/manifest.spec.ts also builds both browsers
 pnpm build      # .output/chrome-mv3 and .output/firefox-mv3
 pnpm test:e2e   # builds, then Playwright on the Chrome build (Chromium only)
+pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in REVIEW.md)
 ```
 
 ## Stack and conventions
