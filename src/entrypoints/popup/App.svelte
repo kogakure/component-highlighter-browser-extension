@@ -28,11 +28,18 @@
 	const activeSet = $derived(sets.find((s) => s.id === activeSetId) ?? sets[0]);
 	const total = $derived(computeBadgeTotal(sets, tabStats));
 
+	// Sets this popup wrote. Their change events can arrive after the next keystroke and would
+	// put the search field back to an older value, so they are skipped.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping only, nothing renders it
+	const written = new globalThis.Set<string>();
+
 	function updateSet(patch: Partial<Set>) {
 		if (!activeSet) return;
 		Object.assign(activeSet, patch);
 		// Firefox can't clone Svelte's proxies into storage.
-		void storage.set({ sets: $state.snapshot(sets) });
+		const snapshot = $state.snapshot(sets);
+		written.add(JSON.stringify(snapshot));
+		void storage.set({ sets: snapshot });
 	}
 
 	function askForAccess() {
@@ -52,7 +59,9 @@
 
 	onMount(() => {
 		const onChanged = (changes: Record<string, { newValue?: unknown }>) => {
-			if (changes.sets) sets = (changes.sets.newValue as Set[] | undefined) ?? [];
+			if (changes.sets && !written.delete(JSON.stringify(changes.sets.newValue))) {
+				sets = (changes.sets.newValue as Set[] | undefined) ?? [];
+			}
 			if (changes.activated) activated = !!changes.activated.newValue;
 			if (changes.showInfo) showInfo = !!changes.showInfo.newValue;
 		};
