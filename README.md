@@ -57,7 +57,7 @@ pnpm install
 pnpm dev            # Chrome, rebuilds into .output/chrome-mv3-dev on every change
 pnpm dev:firefox    # the same for Firefox
 pnpm build          # .output/chrome-mv3 and .output/firefox-mv3
-pnpm zip            # both builds as .zip files in .output/
+pnpm zip            # both builds and the sources zip as .zip files in .output/
 ```
 
 Load a build unpacked:
@@ -94,11 +94,10 @@ Run this in Firefox 140 or later before each release.
 
 ### Release
 
-Set the new version in `package.json` and tag the commit (`v<x.y.z>`), run `pnpm zip`, and upload the zips to the Chrome Web Store and Firefox Add-ons.
+1. Set the new version in `package.json` (`npm version <x.y.z> --no-git-tag-version`, or edit it), commit it, and tag the commit `v<x.y.z>`.
+2. From that clean checkout (`git status` shows nothing), run `pnpm zip`. It makes `component-highlighter-<version>-chrome.zip`, `-firefox.zip` and `-sources.zip` in `.output/`. The sources zip takes the files in `zip.includeSources` (`wxt.config.ts`) from the working tree, so untracked files would end up in it.
+3. Upload the Chrome zip to the Chrome Web Store. Upload the Firefox zip and the sources zip to Firefox Add-ons, with the notes to reviewer from [REVIEW.md](REVIEW.md). REVIEW.md tells the reviewer how to rebuild the Firefox zip byte for byte.
 
 ## License
 
 [MIT](LICENSE)
-||||||| 7e96d35
-
-# component-highlighter-browser-extension
