@@ -1,8 +1,8 @@
 <!-- The popup: counts on the active tab, one tab per set, the set's mode, and the global toggles. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { browser } from 'wxt/browser';
-	import { originsFor, unreachable, type Unreachable } from '../../lib/access';
+	import { browser, type Browser } from 'wxt/browser';
+	import { HOSTS, originsFor, unreachable, type Unreachable } from '../../lib/access';
 	import type { RefreshMessage } from '../../lib/messages';
 	import type { Mode, Set, Settings, TabStats } from '../../lib/settings';
 	import { computeBadgeTotal } from '../../lib/stats';
@@ -15,8 +15,8 @@
 	];
 
 	let loaded = $state(false);
+	let tab: Browser.tabs.Tab | undefined;
 	let tabId: number | undefined;
-	let tabUrl: string | undefined;
 	let blocked = $state<Unreachable>();
 	let sets = $state<Set[]>([]);
 	let tabStats = $state<TabStats>({});
@@ -35,13 +35,22 @@
 	}
 
 	function askForAccess() {
-		// Straight from the click: the browser only asks during a user gesture. Firefox may close the
-		// popup for the prompt; reopened, it lands on 'reload'.
-		void browser.permissions.request({ origins: originsFor(tabUrl) }).then(async (granted) => {
-			if (!granted) return;
-			if (tabId != null) await browser.tabs.reload(tabId);
-			window.close();
+		// Straight from the click: the browser only asks during a user gesture. The background starts
+		// the content script in the open tabs once allowed.
+		void browser.permissions.request({ origins: originsFor(tab?.url) }).then((granted) => {
+			if (granted) window.close();
 		});
+	}
+
+	function toggle() {
+		// The first Activate asks for every site (SI-614); with access already there, nothing shows.
+		// Activated is written first: Firefox may close the popup for the prompt.
+		if (!activated) {
+			void browser.permissions.request({ origins: HOSTS }).then(async (granted) => {
+				if (!granted && tab) blocked = await unreachable(tab);
+			});
+		}
+		void storage.set({ activated: !activated });
 	}
 
 	function selectSet(id: string) {
@@ -63,9 +72,8 @@
 		};
 
 		(async () => {
-			const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+			[tab] = await browser.tabs.query({ active: true, currentWindow: true });
 			tabId = tab?.id;
-			tabUrl = tab?.url;
 			storage.onChanged.addListener(onChanged);
 			const data = (await storage.get([
 				'sets',
@@ -190,7 +198,7 @@
 				type="button"
 				class="toggle {activated ? 'button-tertiary' : 'button-primary'}"
 				disabled={!loaded}
-				onclick={() => void storage.set({ activated: !activated })}
+				onclick={toggle}
 			>
 				{activated ? 'Deactivate' : 'Activate'}
 			</button>

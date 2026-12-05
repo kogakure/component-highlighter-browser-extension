@@ -5,6 +5,7 @@
  */
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { injectIntoOpenTabs, syncContentScript } from '../lib/access';
 import type { Message } from '../lib/messages';
 import { migrateLegacy, type Settings } from '../lib/settings';
 import { computeBadgeTotal } from '../lib/stats';
@@ -16,6 +17,19 @@ export default defineBackground(() => {
 	let queue: Promise<void> = Promise.resolve();
 	const serial = (task: () => Promise<void>) =>
 		(queue = queue.then(task).catch((error: unknown) => console.error(error)));
+
+	// The content script runs where the user allowed it (SI-614). An update clears registered
+	// scripts, so install registers again, before the migration below.
+	const sync = () => serial(async () => void (await syncContentScript()));
+	browser.runtime.onInstalled.addListener(sync);
+	browser.runtime.onStartup.addListener(sync);
+	browser.permissions.onRemoved.addListener(sync);
+	browser.permissions.onAdded.addListener(({ origins }) =>
+		serial(async () => {
+			await syncContentScript();
+			await injectIntoOpenTabs(origins);
+		})
+	);
 
 	browser.runtime.onInstalled.addListener(() =>
 		serial(async () => {
