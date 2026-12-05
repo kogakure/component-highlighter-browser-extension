@@ -1,0 +1,147 @@
+// @vitest-environment happy-dom
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Browser } from 'wxt/browser';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { makeSet, type Set } from '../../lib/settings';
+import App from './App.svelte';
+
+const storage = fakeBrowser.storage.local;
+const a = makeSet({ name: 'A', highlightColor: '#ff0000' });
+const b = makeSet({ name: 'B', mode: 'selected', selectedComponent: 'Card' });
+let tabId: number;
+let app: ReturnType<typeof mount>;
+
+const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
+const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('.set-tab')];
+const settle = () => vi.waitFor(() => expect($<HTMLButtonElement>('.toggle').disabled).toBe(false));
+const storedSets = async () => (await storage.get('sets')).sets as Set[];
+
+async function open() {
+	app = mount(App, { target: document.body });
+	await settle();
+	flushSync();
+}
+
+beforeEach(async () => {
+	fakeBrowser.reset();
+	document.body.innerHTML = '';
+	tabId = 7;
+	vi.spyOn(fakeBrowser.tabs, 'query').mockResolvedValue([
+		{ id: tabId } as Browser.tabs.Tab
+	] as never);
+	vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockResolvedValue(undefined);
+	await storage.set({
+		sets: [a, b],
+		activated: false,
+		showInfo: false,
+		setStats: {
+			[tabId]: { [a.id]: { count: 3, list: [] }, [b.id]: { count: 2, list: ['Button', 'Card'] } }
+		}
+	});
+});
+
+afterEach(() => unmount(app));
+
+describe('popup', () => {
+	it('shows the total and one tab per set with its count', async () => {
+		await open();
+		expect($('.component-counter-amount').textContent).toBe('5');
+		expect(tabs().map((t) => t.textContent?.replace(/\s+/g, ''))).toEqual(['A3', 'B2']);
+		expect(tabs()[0]!.classList).toContain('active');
+	});
+
+	it('asks the content script to recount on open', async () => {
+		const send = vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockRejectedValue(new Error('none'));
+		await open();
+		expect(send).toHaveBeenCalledWith(tabId, { type: 'CH_REFRESH' });
+	});
+
+	it('remembers the last set tab', async () => {
+		await open();
+		tabs()[1]!.click();
+		flushSync();
+		expect(tabs()[1]!.classList).toContain('active');
+		expect((await storage.get('lastActiveSetId')).lastActiveSetId).toBe(b.id);
+
+		unmount(app);
+		await open();
+		expect(tabs()[1]!.classList).toContain('active');
+		expect($<HTMLSelectElement>('select').value).toBe('Card');
+	});
+
+	it('falls back to the first set when the active one is deleted', async () => {
+		await storage.set({ lastActiveSetId: b.id });
+		await open();
+		await storage.set({ sets: [a] });
+		flushSync();
+		expect(tabs()).toHaveLength(1);
+		expect(tabs()[0]!.classList).toContain('active');
+	});
+
+	it('writes the mode, the selected value and the search text to the active set', async () => {
+		await open();
+		const radio = (value: string) => $<HTMLInputElement>(`input[value="${value}"]`);
+		radio('custom').click();
+		flushSync();
+		const search = $<HTMLInputElement>('input[type="text"]');
+		search.value = 'Btn';
+		search.dispatchEvent(new Event('change', { bubbles: true }));
+		await vi.waitFor(async () =>
+			expect((await storedSets())[0]).toMatchObject({
+				mode: 'custom',
+				customComponentSearch: 'Btn'
+			})
+		);
+
+		tabs()[1]!.click();
+		flushSync();
+		const select = $<HTMLSelectElement>('select');
+		select.value = 'Button';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		await vi.waitFor(async () =>
+			expect((await storedSets())[1]).toMatchObject({ selectedComponent: 'Button' })
+		);
+	});
+
+	it('has no form, so Enter in the search field cannot reload the popup', async () => {
+		await open();
+		expect(document.querySelector('form')).toBeNull();
+	});
+
+	it('toggles info labels and activation', async () => {
+		await open();
+		$<HTMLInputElement>('input[type="checkbox"]').click();
+		$<HTMLButtonElement>('.toggle').click();
+		await vi.waitFor(async () =>
+			expect(await storage.get(['showInfo', 'activated'])).toEqual({
+				showInfo: true,
+				activated: true
+			})
+		);
+		flushSync();
+		expect($('.toggle').textContent?.trim()).toBe('Deactivate');
+	});
+
+	it("updates the counts for this tab and ignores other tabs'", async () => {
+		await open();
+		const { setStats } = (await storage.get('setStats')) as { setStats: object };
+		await storage.set({ setStats: { ...setStats, 999: { [a.id]: { count: 50, list: [] } } } });
+		flushSync();
+		expect($('.component-counter-amount').textContent).toBe('5');
+
+		await storage.set({ setStats: { [tabId]: { [a.id]: { count: 7, list: [] } } } });
+		flushSync();
+		expect($('.component-counter-amount').textContent).toBe('7');
+	});
+
+	it('keeps the selected value when the value list arrives after opening', async () => {
+		await storage.set({ lastActiveSetId: b.id, setStats: {} });
+		await open();
+		await storage.set({
+			setStats: { [tabId]: { [b.id]: { count: 2, list: ['Button', 'Card'] } } }
+		});
+		flushSync();
+		expect($<HTMLSelectElement>('select').value).toBe('Card');
+	});
+});

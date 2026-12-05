@@ -1,6 +1,415 @@
-<!-- Placeholder; the real popup comes later. lang="ts" lets svelte-check type the import. -->
-<script lang="ts"></script>
+<!-- The popup: counts on the active tab, one tab per set, the set's mode, and the global toggles. -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { browser } from 'wxt/browser';
+	import type { RefreshMessage } from '../../lib/messages';
+	import type { Mode, Set, Settings, TabStats } from '../../lib/settings';
+	import { computeBadgeTotal } from '../../lib/stats';
 
-<main>
-	<h1>Component Highlighter</h1>
-</main>
+	const storage = browser.storage.local;
+	const MODES: { value: Mode; label: string }[] = [
+		{ value: 'all', label: 'All Components' },
+		{ value: 'selected', label: 'Selected Component' },
+		{ value: 'custom', label: 'Custom Component' }
+	];
+
+	let loaded = $state(false);
+	let tabId: number | undefined;
+	let sets = $state<Set[]>([]);
+	let tabStats = $state<TabStats>({});
+	let activated = $state(false);
+	let showInfo = $state(false);
+	let activeSetId = $state<string>();
+	// Falls back to the first set when the remembered one was deleted, here or in the options.
+	const activeSet = $derived(sets.find((s) => s.id === activeSetId) ?? sets[0]);
+	const total = $derived(computeBadgeTotal(sets, tabStats));
+
+	function updateSet(patch: Partial<Set>) {
+		if (!activeSet) return;
+		Object.assign(activeSet, patch);
+		// Firefox can't clone Svelte's proxies into storage.
+		void storage.set({ sets: $state.snapshot(sets) });
+	}
+
+	function selectSet(id: string) {
+		activeSetId = id;
+		void storage.set({ lastActiveSetId: id });
+	}
+
+	onMount(() => {
+		const onChanged = (changes: Record<string, { newValue?: unknown }>) => {
+			if (changes.sets) sets = (changes.sets.newValue as Set[] | undefined) ?? [];
+			if (changes.activated) activated = !!changes.activated.newValue;
+			if (changes.showInfo) showInfo = !!changes.showInfo.newValue;
+			// Other tabs report all the time; only this tab's counts matter here.
+			const slice =
+				tabId == null
+					? undefined
+					: (changes.setStats?.newValue as Settings['setStats'] | undefined)?.[tabId];
+			if (slice) tabStats = slice;
+		};
+
+		(async () => {
+			const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+			tabId = tab?.id;
+			storage.onChanged.addListener(onChanged);
+			const data = (await storage.get([
+				'sets',
+				'setStats',
+				'activated',
+				'showInfo',
+				'lastActiveSetId'
+			])) as Partial<Settings>;
+			sets = data.sets ?? [];
+			tabStats = (tabId != null && data.setStats?.[tabId]) || {};
+			activated = data.activated ?? false;
+			showInfo = data.showInfo ?? false;
+			activeSetId = data.lastActiveSetId;
+			loaded = true;
+			if (tabId != null) {
+				// Recount in case the page changed since it loaded. No content script on browser pages.
+				browser.tabs
+					.sendMessage(tabId, { type: 'CH_REFRESH' } satisfies RefreshMessage)
+					.catch(() => {});
+			}
+		})();
+
+		return () => storage.onChanged.removeListener(onChanged);
+	});
+</script>
+
+<section>
+	<header>
+		<span class="app-title">Component Highlighter</span>
+		<div class="counter-chip">
+			<span class="counter-label">on page</span>
+			<div class="component-counter-amount" aria-live="polite" aria-atomic="true">{total}</div>
+		</div>
+	</header>
+
+	<nav class="set-tabs" aria-label="Configuration sets">
+		{#each sets as set (set.id)}
+			<button
+				type="button"
+				class="set-tab"
+				class:active={set.id === activeSet?.id}
+				aria-pressed={set.id === activeSet?.id}
+				style:--tab-color={set.highlightColor}
+				onclick={() => selectSet(set.id)}
+			>
+				<span>{set.name}</span>
+				<span class="set-tab-count">{tabStats[set.id]?.count ?? 0}</span>
+			</button>
+		{/each}
+	</nav>
+
+	<!-- No <form>: Enter in the search field would submit it and reload the popup. -->
+	<div>
+		{#if activeSet}
+			<fieldset>
+				<legend>Mode</legend>
+				{#each MODES as mode (mode.value)}
+					<label>
+						<input
+							type="radio"
+							name="mode"
+							value={mode.value}
+							checked={activeSet.mode === mode.value}
+							onchange={() => updateSet({ mode: mode.value })}
+						/>
+						{mode.label}
+					</label>
+					{#if mode.value === 'selected' && activeSet.mode === 'selected'}
+						<select
+							aria-label="Component"
+							value={activeSet.selectedComponent}
+							onchange={(e) => updateSet({ selectedComponent: e.currentTarget.value })}
+						>
+							<option value=""></option>
+							{#each tabStats[activeSet.id]?.list ?? [] as value (value)}
+								<option {value}>{value}</option>
+							{/each}
+						</select>
+					{:else if mode.value === 'custom' && activeSet.mode === 'custom'}
+						<input
+							type="text"
+							aria-label="Component search"
+							placeholder="Search…"
+							value={activeSet.customComponentSearch}
+							onchange={(e) => updateSet({ customComponentSearch: e.currentTarget.value })}
+						/>
+					{/if}
+				{/each}
+			</fieldset>
+		{/if}
+		<fieldset>
+			<legend>Options</legend>
+			<label>
+				<input
+					type="checkbox"
+					checked={showInfo}
+					onchange={(e) => void storage.set({ showInfo: e.currentTarget.checked })}
+				/>
+				Show info labels
+			</label>
+		</fieldset>
+		<div class="button-container">
+			<button
+				type="button"
+				class="toggle {activated ? 'button-tertiary' : 'button-primary'}"
+				disabled={!loaded}
+				onclick={() => void storage.set({ activated: !activated })}
+			>
+				{activated ? 'Deactivate' : 'Activate'}
+			</button>
+		</div>
+	</div>
+</section>
+
+<style>
+	:global(body) {
+		background: var(--bg-popup);
+		color: var(--color-text);
+		font-family: var(--font-sans);
+		font-size: 13px;
+		line-height: 1.5;
+		margin: 0;
+	}
+
+	section {
+		width: 280px;
+	}
+
+	/* Header */
+
+	header {
+		align-items: center;
+		border-bottom: 1px solid var(--color-fill);
+		display: flex;
+		justify-content: space-between;
+		padding: 12px 14px 11px;
+	}
+
+	.app-title {
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.09em;
+		opacity: 0.45;
+		text-transform: uppercase;
+	}
+
+	.counter-chip {
+		align-items: flex-end;
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+	}
+
+	.counter-label {
+		font-size: 9px;
+		letter-spacing: 0.06em;
+		opacity: 0.35;
+		text-transform: uppercase;
+	}
+
+	.component-counter-amount {
+		font-family: var(--font-mono);
+		font-size: 22px;
+		font-weight: 700;
+		letter-spacing: -0.03em;
+		line-height: 1;
+	}
+
+	/* Set tabs */
+
+	.set-tabs {
+		border-bottom: 1px solid var(--color-fill);
+		display: flex;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.set-tabs::-webkit-scrollbar {
+		display: none;
+	}
+
+	.set-tab {
+		align-items: center;
+		background: none;
+		border: none;
+		border-bottom: 2px solid transparent;
+		border-radius: 0;
+		color: var(--color-text);
+		cursor: pointer;
+		display: flex;
+		flex-shrink: 0;
+		font-family: var(--font-sans);
+		font-size: 11px;
+		font-weight: 500;
+		gap: 5px;
+		height: 32px;
+		letter-spacing: 0.01em;
+		min-width: 0;
+		opacity: 0.45;
+		padding: 0 10px;
+		transition: opacity 0.15s;
+		white-space: nowrap;
+	}
+
+	.set-tab:hover {
+		opacity: 0.8;
+	}
+
+	.set-tab.active {
+		border-bottom-color: var(--tab-color, var(--color-primary));
+		font-weight: 600;
+		opacity: 1;
+	}
+
+	.set-tab-count {
+		background: var(--color-fill);
+		border-radius: 10px;
+		font-family: var(--font-mono);
+		font-size: 9px;
+		font-weight: 600;
+		min-width: 16px;
+		padding: 1px 4px;
+		text-align: center;
+		transition:
+			background 0.15s,
+			color 0.15s;
+	}
+
+	.set-tab.active .set-tab-count {
+		background: var(--tab-color, var(--color-primary));
+		color: #fff;
+	}
+
+	/* Fieldsets */
+
+	fieldset {
+		border: none;
+		border-bottom: 1px solid var(--color-fill);
+		margin: 0;
+		padding: 6px 0;
+	}
+
+	legend {
+		color: var(--color-text);
+		display: block;
+		font-size: 9px;
+		font-weight: 600;
+		letter-spacing: 0.1em;
+		opacity: 0.35;
+		padding: 4px 14px 4px;
+		text-transform: uppercase;
+		width: 100%;
+	}
+
+	/* Radio and checkbox rows */
+
+	label {
+		align-items: center;
+		cursor: pointer;
+		display: flex;
+		gap: 9px;
+		height: auto;
+		padding: 6px 14px;
+		position: relative;
+		transition: background 0.1s;
+		user-select: none;
+	}
+
+	label:hover {
+		background: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.05));
+	}
+
+	label:has(input[type='radio']:checked) {
+		font-weight: 500;
+	}
+
+	label:has(input[type='radio']:checked)::before {
+		background: var(--color-primary);
+		border-radius: 0 2px 2px 0;
+		bottom: 4px;
+		content: '';
+		left: 0;
+		position: absolute;
+		top: 4px;
+		width: 2px;
+	}
+
+	input[type='radio'],
+	input[type='checkbox'] {
+		accent-color: var(--color-primary);
+		cursor: pointer;
+		flex-shrink: 0;
+		height: 14px;
+		margin: 0;
+		width: 14px;
+	}
+
+	/* Select and search field */
+
+	select,
+	input[type='text'] {
+		border-radius: 5px;
+		margin: 2px 14px 6px;
+		width: calc(100% - 28px);
+	}
+
+	select {
+		height: 26px;
+	}
+
+	input[type='text'] {
+		box-sizing: border-box;
+		font-size: 12px;
+		height: 26px;
+		padding: 0 8px;
+	}
+
+	/* Action bar */
+
+	.button-container {
+		display: flex;
+		padding: 10px 14px;
+	}
+
+	.toggle {
+		border-radius: 6px;
+		flex: 1;
+		font-size: 13px;
+		font-weight: 600;
+		height: 34px;
+		letter-spacing: 0.01em;
+		transition:
+			background 0.15s,
+			color 0.15s,
+			opacity 0.15s;
+	}
+
+	.toggle:disabled {
+		opacity: 0.35;
+	}
+
+	/* Activate: neutral dark or light, not blue */
+	.toggle.button-primary {
+		background: light-dark(#1d2124, #e2e8f0);
+		color: light-dark(#ffffff, #1a1d2e);
+	}
+
+	.toggle.button-primary:hover:not(:disabled) {
+		background: light-dark(#2d3748, #f0f4f8);
+	}
+
+	/* Deactivate: subtle surface */
+	.toggle.button-tertiary {
+		background: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.07));
+		color: var(--color-text);
+	}
+
+	.toggle.button-tertiary:hover:not(:disabled) {
+		background: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12));
+	}
+</style>
