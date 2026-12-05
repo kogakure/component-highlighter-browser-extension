@@ -1,6 +1,83 @@
-# component-highlighter-browser-extension
+# Component Highlighter
 
-## Firefox checklist
+![Component Highlighter outlining the components of a page](images/preview.png)
+
+Component Highlighter outlines the elements on a page that carry a data attribute you choose (`data-component` by default), so you see which UI component is which. One codebase builds the Chrome and the Firefox extension, both Manifest V3, with [WXT](https://wxt.dev) and Svelte.
+
+It collects nothing: no account, no network requests, and your settings never leave the browser.
+
+## Install
+
+- **Chrome, Edge, Brave, Arc, Opera:** [Chrome Web Store](https://chromewebstore.google.com/detail/component-highlighter/ekbddfmlknbbgegekjfkdkmeejdcelid)
+- **Firefox (140 or newer, desktop):** Firefox Add-ons, listed once 2.0.0 is reviewed. Until then, build it and load it as below.
+
+Updating from 1.2.0 keeps your settings. Settings from versions before configuration sets become one set named "Default".
+
+## Use
+
+Click the toolbar icon to open the popup and press **Activate**. Every element with the attribute, also inside iframes, gets an outline and a light fill in the set's color. **Deactivate** removes it again. The switch is global: it applies to every tab.
+
+### Popup
+
+- **On page** shows how many matching elements the page has. The toolbar icon shows the same number while highlighting is on ("999+" above 999).
+- **One tab per configuration set**, in the set's color, with that set's count. The popup remembers the last tab you used.
+- **Mode** for the selected set:
+  - **All Components:** every element with the attribute.
+  - **Selected Component:** one value from the list of values found on the page.
+  - **Custom Component:** values that contain your text (`button` finds `PrimaryButton` and `button-group`).
+- **Show info labels** writes each element's attribute value above it (below it near the top of the window). SVG elements get no label.
+- When the extension can't reach the page, the popup says why: browser pages (`chrome://`, `about:`) and extension stores never allow it; with site access turned off, **Allow access** asks for it; a page that was open before you installed the extension needs a reload.
+
+### Options
+
+Open them from the toolbar icon's menu (**Options**) or the browser's extensions page. They open in a tab and save as you type.
+
+- **Configuration sets:** add (each new set gets the next preset color), rename, turn on or off, and delete sets (the last one stays). All enabled sets highlight at the same time, so you can show `data-component` in blue and `data-testid` in red.
+- **Appearance** per set: five preset colors or any color (picker or hex), outline style (solid, dashed, dotted) and width (1 to 4 px), with a live preview. **Reset** restores the defaults.
+- **Target** per set: the data attribute, with the CSS selector it makes.
+- **Custom CSS** (for all sets): added to every page while highlighting is on. Matched elements have the class `.highlighted-component`, labels `.info-layer`.
+- **Backup:** export the settings as JSON and import them again, also files from 1.2.0.
+- **Reset all to defaults.**
+
+## Permissions
+
+| Permission                                      | Why                                                                                           |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `storage`                                       | Keeps your settings and each tab's match counts in the browser (`storage.local`).             |
+| Host permissions `http://*/*` and `https://*/*` | Runs the content script that finds, counts and highlights the elements on the pages you open. |
+
+The browser shows the host permissions as "read and change your data on all websites". The extension only reads the data attribute you choose and adds classes and labels; it sends nothing anywhere. In Firefox it declares that it collects no data (`data_collection_permissions: none`).
+
+## Develop
+
+Requirements: Node from `.nvmrc` (26) and pnpm (the version in `package.json` → `packageManager`; `corepack enable` sets it up).
+
+```sh
+pnpm install
+pnpm dev            # Chrome, rebuilds into .output/chrome-mv3-dev on every change
+pnpm dev:firefox    # the same for Firefox
+pnpm build          # .output/chrome-mv3 and .output/firefox-mv3
+pnpm zip            # both builds as .zip files in .output/
+```
+
+Load a build unpacked:
+
+- **Chrome:** open `chrome://extensions`, turn on Developer mode, **Load unpacked**, pick `.output/chrome-mv3`.
+- **Firefox:** open `about:debugging#/runtime/this-firefox`, **Load Temporary Add-on**, pick `manifest.json` in `.output/firefox-mv3`. A temporary add-on is gone after a restart.
+
+### Test
+
+```sh
+pnpm lint       # Prettier and ESLint (pnpm format fixes the formatting)
+pnpm check      # svelte-check and TypeScript
+pnpm test       # Vitest: unit tests, and both builds' manifests
+pnpm test:e2e   # builds, then Playwright loads the Chrome build into Chromium
+pnpm lint:firefox  # builds for Firefox and runs web-ext lint on it
+```
+
+The first `pnpm test:e2e` needs Chromium: `pnpm exec playwright install chromium`. The end-to-end tests use the fixture page `e2e/fixtures/page.html`. CI runs them on every pull request. Playwright can't load extensions in Firefox, so check the Firefox build by hand before each release (the Firefox checklist below).
+
+### Firefox checklist
 
 Run this in Firefox 140 or later before each release.
 
@@ -14,3 +91,14 @@ Run this in Firefox 140 or later before each release.
 8. Export the settings in the options page, change something, import the file, and check that the old settings are back.
 9. Revoke the site access ("Manage extension" → Permissions, or the add-on's site menu) and open the popup: it says the page can't be reached.
 10. Check the popup and the options page in light and dark mode.
+
+### Release
+
+Set the new version in `package.json` and tag the commit (`v<x.y.z>`), run `pnpm zip`, and upload the zips to the Chrome Web Store and Firefox Add-ons.
+
+## License
+
+[MIT](LICENSE)
+||||||| 7e96d35
+
+# component-highlighter-browser-extension
