@@ -1,0 +1,60 @@
+// @vitest-environment happy-dom
+import { flushSync, mount, unmount } from 'svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { makeSet, type Set as HighlightSet } from '../../lib/settings';
+import App from './App.svelte';
+
+const storage = fakeBrowser.storage.local;
+const pills = () => [...document.querySelectorAll('.set-pill')].map((p) => p.textContent?.trim());
+const button = (text: string) =>
+	[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+const stored = async () => (await storage.get('sets')).sets as HighlightSet[];
+
+let app: ReturnType<typeof mount>;
+
+async function open() {
+	app = mount(App, { target: document.body });
+	await vi.waitFor(() => expect(pills()).not.toEqual(['Default']));
+}
+
+beforeEach(async () => {
+	if (app) unmount(app);
+	document.body.innerHTML = '';
+	fakeBrowser.reset();
+	await storage.set({ sets: [makeSet({ name: 'Cards' })], customCSS: '' });
+});
+
+describe('options page', () => {
+	it('adds a set with the next name and color and saves it', async () => {
+		await open();
+		button('+ Add Set').click();
+		await vi.waitFor(async () =>
+			expect((await stored()).map((s) => s.name)).toEqual(['Cards', 'Set 2'])
+		);
+		expect((await stored())[1]?.highlightColor).toBe('#f59e0b');
+		expect(document.querySelector('.save-status')?.textContent?.trim()).toBe('Saved');
+	});
+
+	it('shows changes made elsewhere, such as in the popup', async () => {
+		await open();
+		await storage.set({ sets: [makeSet({ name: 'From popup' })], customCSS: 'a{}' });
+		await vi.waitFor(() => expect(pills()).toEqual(['From popup']));
+		expect(document.querySelector('textarea')?.value).toBe('a{}');
+	});
+
+	it('keeps a trailing space while typing and stores the trimmed name', async () => {
+		await open();
+		const input = document.querySelector<HTMLInputElement>('#set-name')!;
+		input.value = 'My ';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await vi.waitFor(async () => expect((await stored())[0]?.name).toBe('My'), { timeout: 1000 });
+		flushSync();
+		expect(input.value).toBe('My ');
+	});
+
+	it('does not delete the last set', async () => {
+		await open();
+		expect(button('Delete set').disabled).toBe(true);
+	});
+});
