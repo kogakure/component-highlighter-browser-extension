@@ -33,6 +33,14 @@ export default defineConfig({
 		permissions: ['storage'],
 		// The content script highlights on every page, as in 1.2.0; the store listing keeps these.
 		host_permissions: ['http://*/*', 'https://*/*'],
+		// Both keys can be changed in chrome://extensions/shortcuts and Firefox's add-on shortcuts.
+		commands: {
+			_execute_action: { suggested_key: { default: 'Alt+Shift+C' } },
+			'toggle-highlighting': {
+				suggested_key: { default: 'Alt+Shift+K' },
+				description: 'Turn highlighting on or off'
+			}
+		},
 		...(browser === 'firefox'
 			? {
 					browser_specific_settings: {

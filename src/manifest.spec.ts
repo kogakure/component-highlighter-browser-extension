@@ -61,6 +61,16 @@ describe.each(['chrome', 'firefox'] as const)('the %s manifest', (browser) => {
 		expect(m.host_permissions?.sort()).toEqual(['http://*/*', 'https://*/*']);
 	});
 
+	it('has a shortcut for the popup and one that turns highlighting on and off', () => {
+		expect(manifests[browser].commands).toEqual({
+			_execute_action: { suggested_key: { default: 'Alt+Shift+C' } },
+			'toggle-highlighting': {
+				suggested_key: { default: 'Alt+Shift+K' },
+				description: 'Turn highlighting on or off'
+			}
+		});
+	});
+
 	it('runs the content script with its CSS in every frame of http and https pages when idle', () => {
 		expect(manifests[browser].content_scripts).toEqual([
 			{
