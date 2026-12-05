@@ -8,6 +8,18 @@
 	--color-primary: #3b82f6;
 	--color-primary-hover: #2563eb;
 	--color-text: light-dark(#1d2124, #ffffff);
+	--color-on-accent: #ffffff;
+	--color-success: light-dark(#16a34a, #4ade80);
+	--color-error: light-dark(#dc2626, #f87171);
+	--bg-header: light-dark(rgba(255, 255, 255, 0.85), rgba(22, 28, 36, 0.85));
+	--bg-hover: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.05));
+	--bg-subtle: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.07));
+	--bg-subtle-hover: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12));
+	--bg-strong: light-dark(#1d2124, #e2e8f0);
+	--bg-strong-hover: light-dark(#2d3748, #f0f4f8);
+	--color-on-strong: light-dark(#ffffff, #1a1d2e);
+	--bg-preview: light-dark(#f8f9fa, #252d3d);
+	--color-checker: light-dark(#e5e7eb, #1e2533);
 	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 	--font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }
@@ -54,7 +66,7 @@ button {
 
 .button-primary {
 	background-color: var(--color-primary);
-	color: #ffffff;
+	color: var(--color-on-accent);
 }
 
 .button-primary:hover {
@@ -68,7 +80,7 @@ button {
 
 .button-tertiary:hover {
 	background-color: var(--color-hover-tertiary);
-	color: #ffffff;
+	color: var(--color-on-accent);
 }
 
 .hidden {

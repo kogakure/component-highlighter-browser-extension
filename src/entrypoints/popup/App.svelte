@@ -346,7 +346,7 @@
 
 	.set-tab.active .set-tab-count {
 		background: var(--tab-color, var(--color-primary));
-		color: #fff;
+		color: var(--color-on-accent);
 	}
 
 	/* Fieldsets */
@@ -385,7 +385,7 @@
 	}
 
 	label:hover {
-		background: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.05));
+		background: var(--bg-hover);
 	}
 
 	label:has(input[type='radio']:checked) {
@@ -459,21 +459,21 @@
 
 	/* Activate: neutral dark or light, not blue */
 	.toggle.button-primary {
-		background: light-dark(#1d2124, #e2e8f0);
-		color: light-dark(#ffffff, #1a1d2e);
+		background: var(--bg-strong);
+		color: var(--color-on-strong);
 	}
 
 	.toggle.button-primary:hover:not(:disabled) {
-		background: light-dark(#2d3748, #f0f4f8);
+		background: var(--bg-strong-hover);
 	}
 
 	/* Deactivate: subtle surface */
 	.toggle.button-tertiary {
-		background: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.07));
+		background: var(--bg-subtle);
 		color: var(--color-text);
 	}
 
 	.toggle.button-tertiary:hover:not(:disabled) {
-		background: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12));
+		background: var(--bg-subtle-hover);
 	}
 </style>
