@@ -168,7 +168,7 @@
 							aria-label="Component search"
 							placeholder="Search…"
 							value={activeSet.customComponentSearch}
-							onchange={(e) => updateSet({ customComponentSearch: e.currentTarget.value })}
+							oninput={(e) => updateSet({ customComponentSearch: e.currentTarget.value })}
 						/>
 					{/if}
 				{/each}
