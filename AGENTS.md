@@ -44,7 +44,7 @@ pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in
 | `src/lib/access.ts`                | `HOSTS`; `syncContentScript` registers the content script on the allowed sites; `injectIntoOpenTabs`; `unreachable` (`restricted`, `no-access`, `reload`); `originsFor`. |
 | `src/lib/messages.ts`              | The runtime message types.                                                                                                                                               |
 | `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                                         |
-| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options, sync quota.                                                   |
+| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options, sync quota, update from 1.2.0.                                |
 | `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                                           |
 
 ## Storage schema (`browser.storage.local` and `browser.storage.sync`)
@@ -86,7 +86,7 @@ Export files are `{ sets, customCSS }`; `parseImport` also reads the old flat fo
 
 ## Site access
 
-Host access is optional (`optional_host_permissions`), so installing shows no warning. The popup's **Activate** and the toggle shortcut call `permissions.request` for `HOSTS` before any `await` (the browser only asks during a user gesture). The background re-registers the content script on install, on startup and on `permissions.onAdded`/`onRemoved` (`syncContentScript`), and on `onAdded` starts it in the open tabs. Chrome keeps the access that 1.2.0 users granted. Not checked by tests: the real prompts and the update from 1.2.0; check them by hand before a release.
+Host access is optional (`optional_host_permissions`), so installing shows no warning. The popup's **Activate** and the toggle shortcut call `permissions.request` for `HOSTS` before any `await` (the browser only asks during a user gesture). The background re-registers the content script on install, on startup and on `permissions.onAdded`/`onRemoved` (`syncContentScript`), and on `onAdded` starts it in the open tabs. Chrome keeps the access that 1.2.0 users granted. `e2e/update.spec.ts` updates a 1.2.0 install in Chromium and checks that its settings survive and move to sync. Not checked by tests: the real prompts, and that a store update from 1.2.0 keeps the granted access; check them by hand before a release.
 
 ## Messages
 
