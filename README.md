@@ -82,4 +82,4 @@ Set the new version in `package.json` and tag the commit (`v<x.y.z>`), run `pnpm
 
 ## License
 
-MIT
+[MIT](LICENSE)
