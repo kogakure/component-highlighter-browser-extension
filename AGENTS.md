@@ -32,7 +32,7 @@ pnpm test:e2e   # builds, then Playwright on the Chrome build (Chromium only)
 | `src/entrypoints/content/index.ts` | Content script on `http(s)://*/*`, all frames, `document_idle`. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`. |
 | `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                 |
 | `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                      |
-| `src/assets/highlight.css`         | The highlight and label styles injected into pages.                                                                                             |
+| `src/assets/highlight.css`         | The highlight and label styles: injected into pages, and used by the options preview.                                                           |
 | `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                 |
 | `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                             |
 | `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                           |

@@ -15,7 +15,7 @@ Updating from 1.2.0 keeps your settings. Settings from versions before configura
 
 ## Use
 
-Click the toolbar icon to open the popup and press **Activate**. Every element with the attribute gets an outline and a light fill in the set's color. **Deactivate** removes it again. The switch is global: it applies to every tab.
+Click the toolbar icon to open the popup and press **Activate**. Every element with the attribute, also inside iframes, gets an outline and a light fill in the set's color. **Deactivate** removes it again. The switch is global: it applies to every tab.
 
 ### Popup
 
@@ -74,20 +74,7 @@ pnpm test       # Vitest: unit tests, and both builds' manifests
 pnpm test:e2e   # builds, then Playwright loads the Chrome build into Chromium
 ```
 
-The first `pnpm test:e2e` needs Chromium: `pnpm exec playwright install chromium`. The end-to-end tests use the fixture page `e2e/fixtures/page.html`. CI runs all five on every pull request.
-
-### Firefox checklist
-
-Playwright can't load extensions in Firefox, so run this by hand in Firefox 140 or newer before each release. Load `.output/firefox-mv3` as a temporary add-on, serve the fixture page (`node e2e/server.ts`, then open `http://localhost:5577/page.html`) and check:
-
-1. The popup shows the page's count; **Activate** outlines every `data-component` element and the toolbar icon shows the count.
-2. **Selected Component** and **Custom Component** narrow the highlights; **Show info labels** labels them and the labels follow when you scroll.
-3. In the options, a second set for `data-widget` highlights at the same time in its own color, and its tab in the popup shows its count.
-4. Color, outline style and width change the highlights on the open page; custom CSS applies.
-5. Export, change something, import: the settings come back.
-6. Turn off the add-on's site access (`about:addons` → Component Highlighter → Permissions): the popup says it has no access, and **Allow access** brings it back.
-7. On `about:addons` the popup says it can't run there.
-8. **Deactivate** removes every outline, label and the badge.
+The first `pnpm test:e2e` needs Chromium: `pnpm exec playwright install chromium`. The end-to-end tests use the fixture page `e2e/fixtures/page.html`. CI runs them on every pull request. Playwright can't load extensions in Firefox, so check the Firefox build by hand before each release (the Firefox checklist below).
 
 ### Release
 
