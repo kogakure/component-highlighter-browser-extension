@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { positionBadge, render, repositionLabels } from './highlight';
 import { makeSet } from './settings';
 
@@ -121,5 +121,48 @@ describe('render', () => {
 			['Button', '250px', '674px'],
 			['A', '50px', '474px']
 		]);
+	});
+});
+
+describe('label click', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+		Reflect.deleteProperty(document, 'execCommand');
+	});
+
+	it('copies the value, shows "Copied", then the value again', async () => {
+		vi.useFakeTimers();
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		vi.stubGlobal('navigator', { clipboard: { writeText } });
+		const pageClick = vi.fn();
+		document.body.addEventListener('click', pageClick);
+		render({ activated: true, sets: [makeSet()], showInfo: true });
+		const card = labels()[0]!;
+		card.click();
+		expect(pageClick).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(card.textContent).toBe('Copied'));
+		expect(writeText).toHaveBeenCalledWith('Card');
+		vi.advanceTimersByTime(1000);
+		expect(card.textContent).toBe('Card');
+	});
+
+	it('falls back to execCommand when the Clipboard API is missing', async () => {
+		vi.stubGlobal('navigator', {});
+		const execCommand = vi.fn(() => {
+			const event = new Event('copy') as ClipboardEvent;
+			const setData = vi.fn();
+			Object.defineProperty(event, 'clipboardData', { value: { setData } });
+			document.dispatchEvent(event);
+			expect(setData).toHaveBeenCalledWith('text/plain', 'Button');
+			return true;
+		});
+		// happy-dom has no execCommand.
+		document.execCommand = execCommand;
+		render({ activated: true, sets: [makeSet()], showInfo: true });
+		const button = labels()[1]!;
+		button.click();
+		await vi.waitFor(() => expect(button.textContent).toBe('Copied'));
+		expect(execCommand).toHaveBeenCalledWith('copy');
 	});
 });

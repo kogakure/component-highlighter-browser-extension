@@ -43,8 +43,10 @@
 	height: auto !important;
 	justify-self: start !important;
 	letter-spacing: 0.06em;
+	cursor: copy;
 	padding: 2px 6px 2px 5px;
-	pointer-events: none;
+	/* Only the label takes clicks (to copy its value); the overlay around it stays click-through. */
+	pointer-events: auto;
 	text-transform: uppercase;
 	white-space: nowrap;
 	width: max-content !important;

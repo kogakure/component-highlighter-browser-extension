@@ -4,10 +4,11 @@
 	import { browser, type Browser } from 'wxt/browser';
 	import { HOSTS, originsFor, unreachable, type Unreachable } from '../../lib/access';
 	import type { RefreshMessage } from '../../lib/messages';
-	import type { Mode, Set, Settings, TabStats } from '../../lib/settings';
+	import type { Mode, Session, Set, Settings, TabStats } from '../../lib/settings';
 	import { computeBadgeTotal } from '../../lib/stats';
 
 	const storage = browser.storage.local;
+	const session = browser.storage.session;
 	const MODES: { value: Mode; label: string }[] = [
 		{ value: 'all', label: 'All Components' },
 		{ value: 'selected', label: 'Selected Component' },
@@ -76,11 +77,13 @@
 			}
 			if (changes.activated) activated = !!changes.activated.newValue;
 			if (changes.showInfo) showInfo = !!changes.showInfo.newValue;
+		};
+		const onSessionChanged = (changes: Record<string, { newValue?: unknown }>) => {
 			// Other tabs report all the time; only this tab's counts matter here.
 			const slice =
 				tabId == null
 					? undefined
-					: (changes.setStats?.newValue as Settings['setStats'] | undefined)?.[tabId];
+					: (changes.setStats?.newValue as Session['setStats'] | undefined)?.[tabId];
 			if (slice) tabStats = slice;
 		};
 
@@ -88,15 +91,13 @@
 			[tab] = await browser.tabs.query({ active: true, currentWindow: true });
 			tabId = tab?.id;
 			storage.onChanged.addListener(onChanged);
-			const data = (await storage.get([
-				'sets',
-				'setStats',
-				'activated',
-				'showInfo',
-				'lastActiveSetId'
-			])) as Partial<Settings>;
+			session.onChanged.addListener(onSessionChanged);
+			const [data, { setStats }] = (await Promise.all([
+				storage.get(['sets', 'activated', 'showInfo', 'lastActiveSetId']),
+				session.get('setStats')
+			])) as [Partial<Settings>, Partial<Session>];
 			sets = data.sets ?? [];
-			tabStats = (tabId != null && data.setStats?.[tabId]) || {};
+			tabStats = (tabId != null && setStats?.[tabId]) || {};
 			activated = data.activated ?? false;
 			showInfo = data.showInfo ?? false;
 			activeSetId = data.lastActiveSetId;
@@ -109,7 +110,10 @@
 			}
 		})();
 
-		return () => storage.onChanged.removeListener(onChanged);
+		return () => {
+			storage.onChanged.removeListener(onChanged);
+			session.onChanged.removeListener(onSessionChanged);
+		};
 	});
 </script>
 
@@ -354,7 +358,7 @@
 
 	.set-tab.active .set-tab-count {
 		background: var(--tab-color, var(--color-primary));
-		color: #fff;
+		color: var(--color-on-accent);
 	}
 
 	/* Fieldsets */
@@ -393,7 +397,7 @@
 	}
 
 	label:hover {
-		background: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.05));
+		background: var(--bg-hover);
 	}
 
 	label:has(input[type='radio']:checked) {
@@ -467,21 +471,21 @@
 
 	/* Activate: neutral dark or light, not blue */
 	.toggle.button-primary {
-		background: light-dark(#1d2124, #e2e8f0);
-		color: light-dark(#ffffff, #1a1d2e);
+		background: var(--bg-strong);
+		color: var(--color-on-strong);
 	}
 
 	.toggle.button-primary:hover:not(:disabled) {
-		background: light-dark(#2d3748, #f0f4f8);
+		background: var(--bg-strong-hover);
 	}
 
 	/* Deactivate: subtle surface */
 	.toggle.button-tertiary {
-		background: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.07));
+		background: var(--bg-subtle);
 		color: var(--color-text);
 	}
 
 	.toggle.button-tertiary:hover:not(:disabled) {
-		background: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12));
+		background: var(--bg-subtle-hover);
 	}
 </style>

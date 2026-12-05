@@ -7,6 +7,7 @@ import { makeSet, type Set } from '../../lib/settings';
 import App from './App.svelte';
 
 const storage = fakeBrowser.storage.local;
+const session = fakeBrowser.storage.session;
 const a = makeSet({ name: 'A', highlightColor: '#ff0000' });
 const b = makeSet({ name: 'B', mode: 'selected', selectedComponent: 'Card' });
 let tabId: number;
@@ -37,10 +38,8 @@ beforeEach(async () => {
 		url: 'https://example.com/',
 		status: 'complete'
 	} as never);
-	await storage.set({
-		sets: [a, b],
-		activated: false,
-		showInfo: false,
+	await storage.set({ sets: [a, b], activated: false, showInfo: false });
+	await session.set({
 		setStats: {
 			[tabId]: { [a.id]: { count: 3, list: [] }, [b.id]: { count: 2, list: ['Button', 'Card'] } }
 		}
@@ -163,20 +162,21 @@ describe('popup', () => {
 
 	it("updates the counts for this tab and ignores other tabs'", async () => {
 		await open();
-		const { setStats } = (await storage.get('setStats')) as { setStats: object };
-		await storage.set({ setStats: { ...setStats, 999: { [a.id]: { count: 50, list: [] } } } });
+		const { setStats } = (await session.get('setStats')) as { setStats: object };
+		await session.set({ setStats: { ...setStats, 999: { [a.id]: { count: 50, list: [] } } } });
 		flushSync();
 		expect($('.component-counter-amount').textContent).toBe('5');
 
-		await storage.set({ setStats: { [tabId]: { [a.id]: { count: 7, list: [] } } } });
+		await session.set({ setStats: { [tabId]: { [a.id]: { count: 7, list: [] } } } });
 		flushSync();
 		expect($('.component-counter-amount').textContent).toBe('7');
 	});
 
 	it('keeps the selected value when the value list arrives after opening', async () => {
-		await storage.set({ lastActiveSetId: b.id, setStats: {} });
+		await storage.set({ lastActiveSetId: b.id });
+		await session.set({ setStats: {} });
 		await open();
-		await storage.set({
+		await session.set({
 			setStats: { [tabId]: { [b.id]: { count: 2, list: ['Button', 'Card'] } } }
 		});
 		flushSync();

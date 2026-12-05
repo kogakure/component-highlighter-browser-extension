@@ -6,7 +6,7 @@
 import { buildSelector, getUniqueComponents } from './selector.ts';
 import type { Set as HighlightSet, Settings, TabStats } from './settings.ts';
 
-/** The settings that change what the page shows; `setStats` is left out, or rendering loops. */
+/** The settings that change what the page shows (`storage.local`). */
 export const RENDER_KEYS = ['activated', 'customCSS', 'sets', 'showInfo'] as const;
 export type RenderData = Partial<Pick<Settings, (typeof RENDER_KEYS)[number]>>;
 
@@ -68,12 +68,42 @@ function highlight(
 		if (!showInfo || el.tagName.toUpperCase() === 'SVG') return;
 		const badge = document.createElement('div');
 		badge.className = 'info-layer';
-		badge.textContent = el.getAttribute(attr) ?? '';
+		const value = el.getAttribute(attr) ?? '';
+		const text = badge.appendChild(document.createTextNode(value));
+		badge.title = 'Click to copy';
+		badge.addEventListener('click', (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			void copyText(value).then((copied) => {
+				if (!copied) return;
+				// Changing the text node's data isn't a childList change, so live updates don't re-render.
+				text.data = 'Copied';
+				setTimeout(() => (text.data = value), 1000);
+			});
+		});
 		badge.style.setProperty('--highlight-color', set.highlightColor);
 		getOverlay().appendChild(badge);
 		positionBadge(badge, el);
 		labels.push([el, badge]);
 	});
+}
+
+/** Copies with the Clipboard API, or with `execCommand` where it is missing (http pages) or denied. */
+async function copyText(value: string): Promise<boolean> {
+	try {
+		await navigator.clipboard.writeText(value);
+		return true;
+	} catch {
+		// No helper element: adding one to the page would trigger a live update.
+		const onCopy = (event: ClipboardEvent) => {
+			event.clipboardData?.setData('text/plain', value);
+			event.preventDefault();
+		};
+		document.addEventListener('copy', onCopy, { once: true });
+		const copied = document.execCommand('copy');
+		document.removeEventListener('copy', onCopy);
+		return copied;
+	}
 }
 
 function syncCustomCSS(css: string): void {

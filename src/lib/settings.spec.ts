@@ -147,7 +147,6 @@ describe('migrateLegacy', () => {
 		expect(result.activated).toBe(true);
 		expect(result.showInfo).toBe(true);
 		expect(result.customCSS).toBe('body{}');
-		expect(result.setStats).toEqual({});
 	});
 
 	it('defaults activated/showInfo/customCSS when absent', () => {

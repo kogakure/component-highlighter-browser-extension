@@ -34,7 +34,7 @@ Change them in Chrome at `chrome://extensions/shortcuts`, in Firefox in the add-
   - **All Components:** every element with the attribute.
   - **Selected Component:** one value from the list of values found on the page.
   - **Custom Component:** values that contain your text (`button` finds `PrimaryButton` and `button-group`).
-- **Show info labels** writes each element's attribute value above it (below it near the top of the window). SVG elements get no label.
+- **Show info labels** writes each element's attribute value above it (below it near the top of the window). SVG elements get no label. Click a label to copy its value; it shows "Copied" for a second.
 - The first **Activate** asks for access to all websites; the extension installs without it. Once you allow it, highlighting starts in the open tabs too. The keyboard shortcut asks the same way, or opens the popup where the browser doesn't let it ask.
 - When the extension can't reach the page, the popup says why: browser pages (`chrome://`, `about:`) and extension stores never allow it; without site access, **Allow access** asks for this site; a page the extension couldn't start on needs a reload.
 
@@ -53,7 +53,7 @@ Open them from the toolbar icon's menu (**Options**) or the browser's extensions
 
 | Permission                                               | Why                                                                                                                      |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `storage`                                                | Keeps your settings and each tab's match counts in the browser (`storage.local`).                                        |
+| `storage`                                                | Keeps your settings (`storage.local`) and each tab's match counts until the browser closes (`storage.session`).          |
 | `scripting`                                              | Starts the content script on the sites you allowed, and in tabs that were already open when you allowed them.            |
 | Optional host permissions `http://*/*` and `https://*/*` | Asked for on the first **Activate**. The content script finds, counts and highlights the elements on the pages you open. |
 
