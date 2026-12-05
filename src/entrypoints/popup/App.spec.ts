@@ -105,6 +105,32 @@ describe('popup', () => {
 		);
 	});
 
+	it('keeps typed text when an older write of its own arrives late', async () => {
+		await storage.set({ sets: [{ ...a, mode: 'custom' }] });
+		await open();
+		const realSet = storage.set.bind(storage);
+		const writes: Record<string, unknown>[] = [];
+		const spy = vi
+			.spyOn(storage, 'set')
+			.mockImplementation(async (items) => void writes.push(items));
+		const search = $<HTMLInputElement>('input[type="text"]');
+		for (const value of ['c', 'ca']) {
+			search.value = value;
+			search.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		spy.mockRestore();
+		// The "c" write lands after "ca" was typed.
+		await realSet(writes[0]!);
+		flushSync();
+		expect(search.value).toBe('ca');
+	});
+
+	it('still shows set changes from elsewhere', async () => {
+		await open();
+		await storage.set({ sets: [{ ...a, name: 'Renamed' }] });
+		await vi.waitFor(() => expect(tabs()[0]!.textContent).toContain('Renamed'));
+	});
+
 	it('has no form, so Enter in the search field cannot reload the popup', async () => {
 		await open();
 		expect(document.querySelector('form')).toBeNull();
