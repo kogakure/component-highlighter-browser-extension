@@ -1,0 +1,109 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { positionBadge, render, repositionLabels } from './highlight';
+import { makeSet } from './settings';
+
+function rect(el: Element, top: number, left = 0, width = 100, height = 40) {
+	el.getBoundingClientRect = () =>
+		({ top, left, width, height, bottom: top + height, right: left + width }) as DOMRect;
+}
+
+const labels = () => [...document.querySelectorAll<HTMLElement>('[data-ch-overlay] .info-layer')];
+const highlighted = () => [...document.querySelectorAll('.highlighted-component')];
+
+beforeEach(() => {
+	document.head.innerHTML = '';
+	document.body.innerHTML = `
+		<div id="a" data-component="Card" data-x="A"></div>
+		<div id="b" data-component="Button"></div>
+		<svg data-component="Icon"></svg>`;
+});
+
+describe('positionBadge', () => {
+	it('puts the label centered above the element', () => {
+		const el = document.createElement('div');
+		const badge = document.createElement('div');
+		rect(el, 100, 50, 200);
+		positionBadge(badge, el);
+		expect(badge.style.top).toBe('74px');
+		expect(badge.style.left).toBe('150px');
+		expect(badge.classList.contains('flipped')).toBe(false);
+	});
+
+	it('flips the label below the element near the top edge', () => {
+		const el = document.createElement('div');
+		const badge = document.createElement('div');
+		rect(el, 10, 0, 100, 40);
+		positionBadge(badge, el);
+		expect(badge.style.top).toBe('56px');
+		expect(badge.classList.contains('flipped')).toBe(true);
+		rect(el, 100);
+		positionBadge(badge, el);
+		expect(badge.classList.contains('flipped')).toBe(false);
+	});
+});
+
+describe('render', () => {
+	it('counts every set but highlights nothing while deactivated', () => {
+		const set = makeSet();
+		const stats = render({ activated: false, sets: [set], customCSS: 'p{}', showInfo: true });
+		expect(stats).toEqual({ [set.id]: { count: 3, list: ['Button', 'Card', 'Icon'] } });
+		expect(highlighted()).toEqual([]);
+		expect(labels()).toEqual([]);
+		expect(document.querySelector('style[data-custom-css]')).toBeNull();
+	});
+
+	it('outlines matches in the set style, applies custom CSS, and labels all but SVG', () => {
+		const set = makeSet({ highlightColor: '#ff0000', outlineStyle: 'dashed', outlineWidth: 3 });
+		render({ activated: true, sets: [set], customCSS: 'p{}', showInfo: true });
+		expect(highlighted()).toHaveLength(3);
+		const a = document.getElementById('a')!;
+		expect(a.style.getPropertyValue('--highlight-color')).toBe('#ff0000');
+		expect(a.style.getPropertyValue('--ch-outline-style')).toBe('dashed');
+		expect(a.style.getPropertyValue('--ch-outline-width')).toBe('3px');
+		expect(labels().map((l) => l.textContent)).toEqual(['Card', 'Button']);
+		expect(document.querySelector('style[data-custom-css]')?.textContent).toBe('p{}');
+	});
+
+	it('skips disabled sets and honours the selected mode', () => {
+		const sets = [
+			makeSet({ mode: 'selected', selectedComponent: 'Button' }),
+			makeSet({ enabled: false, dataAttribute: 'data-x' })
+		];
+		render({ activated: true, sets, showInfo: true });
+		expect(highlighted().map((el) => el.id)).toEqual(['b']);
+	});
+
+	it('removes highlights, labels and custom CSS on deactivate', () => {
+		const sets = [makeSet()];
+		render({ activated: true, sets, customCSS: 'p{}', showInfo: true });
+		render({ activated: false, sets, customCSS: 'p{}', showInfo: true });
+		expect(highlighted()).toEqual([]);
+		expect(labels()).toEqual([]);
+		expect(document.querySelector('style[data-custom-css]')).toBeNull();
+		for (const el of document.querySelectorAll<HTMLElement>('[data-component]')) {
+			expect(el.getAttribute('style') ?? '').not.toContain('--highlight-color');
+		}
+	});
+
+	it('keeps labels on their own element after scrolling with two sets', () => {
+		const a = document.getElementById('a')!;
+		const b = document.getElementById('b')!;
+		rect(a, 100, 0);
+		rect(b, 300, 200);
+		// Set 2 matches only #a, so it gets a second label that 1.2.0 paired with #b.
+		render({
+			activated: true,
+			sets: [makeSet(), makeSet({ dataAttribute: 'data-x' })],
+			showInfo: true
+		});
+		rect(a, 500, 0);
+		rect(b, 700, 200);
+		repositionLabels();
+		expect(labels().map((l) => [l.textContent, l.style.left, l.style.top])).toEqual([
+			['Card', '50px', '474px'],
+			['Button', '250px', '674px'],
+			['A', '50px', '474px']
+		]);
+	});
+});

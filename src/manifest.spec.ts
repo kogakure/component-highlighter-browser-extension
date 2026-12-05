@@ -60,6 +60,18 @@ describe.each(['chrome', 'firefox'] as const)('the %s manifest', (browser) => {
 		expect(m.permissions).toEqual(['storage']);
 		expect(m.host_permissions?.sort()).toEqual(['http://*/*', 'https://*/*']);
 	});
+
+	it('runs the content script with its CSS in every frame of http and https pages when idle', () => {
+		expect(manifests[browser].content_scripts).toEqual([
+			{
+				matches: ['http://*/*', 'https://*/*'],
+				all_frames: true,
+				run_at: 'document_idle',
+				js: ['content-scripts/content.js'],
+				css: ['content-scripts/content.css']
+			}
+		]);
+	});
 });
 
 it('gives Chrome a service worker and Firefox a background script', () => {

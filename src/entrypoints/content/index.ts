@@ -1,0 +1,40 @@
+/**
+ * Highlights matching elements on every page and frame, and tells the background the counts.
+ */
+import { browser } from 'wxt/browser';
+import { defineContentScript } from 'wxt/utils/define-content-script';
+import '../../assets/highlight.css';
+import { render, RENDER_KEYS, repositionLabels, type RenderData } from '../../lib/highlight.ts';
+import type { Message, StatsMessage } from '../../lib/messages.ts';
+
+export default defineContentScript({
+	matches: ['http://*/*', 'https://*/*'],
+	allFrames: true,
+	runAt: 'document_idle',
+	main() {
+		async function refresh() {
+			const stats = render((await browser.storage.local.get([...RENDER_KEYS])) as RenderData);
+			const message: StatsMessage = { type: 'CH_STATS', stats };
+			browser.runtime.sendMessage(message).catch(() => {
+				// The extension was reloaded under the page, or the background isn't listening yet.
+			});
+		}
+
+		void refresh();
+		browser.storage.local.onChanged.addListener((changes) => {
+			if (RENDER_KEYS.some((key) => key in changes)) void refresh();
+		});
+		// The popup asks on open, so elements added since the page loaded are counted.
+		browser.runtime.onMessage.addListener((message: Message) => {
+			if (message?.type === 'CH_REFRESH') void refresh();
+		});
+
+		let frame = 0;
+		const schedule = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(repositionLabels);
+		};
+		addEventListener('scroll', schedule, { passive: true, capture: true });
+		addEventListener('resize', schedule, { passive: true });
+	}
+});
