@@ -114,7 +114,6 @@ The owner decided on 2026-12-05:
 3. **UI:** Svelte 5 for the popup and the options page; plain TypeScript for the content script.
 4. **License:** MIT. The repo goes public later; until then AMO gets the sources zip.
 5. **Improvements:** all eight are wanted, after parity, in the Improvements milestone.
-
 6. **AMO:** listed (public), desktop Firefox.
 7. **Old repo:** once 2.0.0 is out, archive `kogakure/chrome-extension-component-highlighter` with a README pointer to this repo (step in issue 13).
 
@@ -370,7 +369,7 @@ Done means: from a clean checkout `pnpm zip` makes `component-highlighter-<versi
 
 Upload the Chrome zip as an update to the existing listing and refresh the listing text, screenshots and privacy answers.
 
-Done means: version 2.0.0 is published on the existing listing, the description mentions Firefox, and an existing install updates with its settings intact.
+Done means: version 2.0.0 is published on the existing listing, the description mentions Firefox, an existing install updates with its settings intact, and the old repo points here and is archived.
 
 +++ Agent notes
 
