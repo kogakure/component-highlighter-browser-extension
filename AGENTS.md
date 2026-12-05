@@ -1,0 +1,97 @@
+# AGENTS.md
+
+Guidance for agents working in this repository. User-facing docs are in [README.md](README.md); the plan and the owner's decisions are in [PLAN.md](PLAN.md).
+
+## Commands
+
+Node from `.nvmrc`, pnpm from `package.json`. Before every commit, all of these pass (CI runs them on each pull request):
+
+```sh
+pnpm lint       # prettier --check . && eslint .   (pnpm format fixes formatting)
+pnpm check      # wxt prepare && svelte-check
+pnpm test       # Vitest; src/manifest.spec.ts also builds both browsers
+pnpm build      # .output/chrome-mv3 and .output/firefox-mv3
+pnpm test:e2e   # builds, then Playwright on the Chrome build (Chromium only)
+```
+
+## Stack and conventions
+
+- [WXT](https://wxt.dev) 0.21 (pinned), Manifest V3 for Chrome and Firefox from one `wxt.config.ts`. WXT writes `background.service_worker` for Chrome and `background.scripts` (event page) for Firefox.
+- TypeScript (strict). Svelte 5 for the popup and the options page; plain TypeScript for the content script.
+- `imports: false`: import everything explicitly, `browser` from `wxt/browser`. Use `browser.*` with promises, never `chrome.*`.
+- Prettier: tabs, single quotes, `printWidth: 100`. ESLint with `typescript-eslint` and `eslint-plugin-svelte`.
+- Tests sit next to the code (`*.spec.ts`), run in Vitest with `WxtVitest()` and WXT's `fakeBrowser`. End-to-end tests are in `e2e/`.
+- Firefox can't be tested with Playwright: the manifest spec covers its manifest, the README's Firefox checklist the rest.
+
+## Layout
+
+| Path                               | What it does                                                                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, host permissions, Firefox `browser_specific_settings.gecko`.                                 |
+| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings on install, keeps each tab's counts, sets the toolbar badge. No state in memory; storage writes are serialized.         |
+| `src/entrypoints/content/index.ts` | Content script on `http(s)://*/*`, all frames, `document_idle`. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`. |
+| `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                 |
+| `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                      |
+| `src/assets/highlight.css`         | The highlight and label styles injected into pages.                                                                                             |
+| `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                 |
+| `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                             |
+| `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                           |
+| `src/lib/highlight.ts`             | `render`: classes, labels in the overlay, custom CSS; returns the counts. `RENDER_KEYS`, `positionBadge`, `repositionLabels`.                   |
+| `src/lib/stats.ts`                 | `computeBadgeTotal`: the sum of the enabled sets' counts.                                                                                       |
+| `src/lib/options.ts`               | Options helpers: `PRESET_COLORS`, `nextSet`, `normalizeSets`.                                                                                   |
+| `src/lib/access.ts`                | `unreachable`: why the content script didn't answer (`restricted`, `no-access`, `reload`); `originsFor`.                                        |
+| `src/lib/messages.ts`              | The runtime message types.                                                                                                                      |
+| `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                |
+| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                      |
+| `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                  |
+
+## Storage schema (`browser.storage.local`)
+
+The keys and shapes are the same as 1.2.0, so an update keeps users' settings and export files stay compatible. Don't rename them.
+
+| Key               | Type                                                          | Default           | Description                                                                           |
+| ----------------- | ------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------- |
+| `activated`       | boolean                                                       | `false`           | Highlighting on or off, for every tab.                                                |
+| `showInfo`        | boolean                                                       | `false`           | Show info labels.                                                                     |
+| `customCSS`       | string                                                        | `""`              | Added to pages as `<style data-custom-css>` while activated.                          |
+| `sets`            | `Set[]`                                                       | one "Default" set | The configuration sets; every enabled one highlights.                                 |
+| `setStats`        | `{ [tabId]: { [setId]: { count: number, list: string[] } } }` | `{}`              | Each tab's match count and unique sorted values per set. Removed when the tab closes. |
+| `lastActiveSetId` | string                                                        | unset             | The set tab the popup opened last.                                                    |
+
+A `Set` (`SET_DEFAULTS` in `src/lib/settings.ts`):
+
+| Field                   | Type                                  | Default            |
+| ----------------------- | ------------------------------------- | ------------------ |
+| `id`                    | string (`crypto.randomUUID()`)        |                    |
+| `name`                  | string                                | `"Default"`        |
+| `enabled`               | boolean                               | `true`             |
+| `dataAttribute`         | string                                | `"data-component"` |
+| `highlightColor`        | hex string                            | `"#3b82f6"`        |
+| `outlineStyle`          | `"solid"` \| `"dashed"` \| `"dotted"` | `"solid"`          |
+| `outlineWidth`          | number (1–4, px)                      | `2`                |
+| `mode`                  | `"all"` \| `"selected"` \| `"custom"` | `"all"`            |
+| `selectedComponent`     | string                                | `""`               |
+| `customComponentSearch` | string                                | `""`               |
+
+Modes make these selectors (`buildSelector`): `all` → `[attr]`, `selected` → `[attr="value"]`, `custom` → `[attr*="text"]`.
+
+Migration: on `onInstalled`, storage without `sets` (a fresh install, or a version from before configuration sets, with flat keys: `OLD_KEYS`) is converted by `migrateLegacy` into one set, and the flat keys are removed. Storage that has `sets` is kept.
+
+Export files are `{ sets, customCSS }`; `parseImport` also reads the old flat format and returns `null` for anything else.
+
+## Messages
+
+| Message                                 | From → to                   | What happens                                                                                                |
+| --------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `{ type: 'CH_STATS', stats: TabStats }` | content script → background | Stores the counts under the sender's tab in `setStats` and sets that tab's badge (empty while deactivated). |
+| `{ type: 'CH_REFRESH' }`                | popup → content script      | Renders and counts again, so elements added since the page loaded are counted.                              |
+
+Everything else goes through storage: the popup and the options page write settings, and the content script re-renders when one of `RENDER_KEYS` (`activated`, `customCSS`, `sets`, `showInfo`) changes. `setStats` is not a render key, or rendering would loop.
+
+## Page contract
+
+Users' custom CSS targets these, so keep them: the class `.highlighted-component` with the custom properties `--highlight-color`, `--ch-outline-style` and `--ch-outline-width`; labels `.info-layer` (`.flipped` below the element) inside the fixed overlay `div[data-ch-overlay]`; `<style data-custom-css>`.
+
+## Pull requests
+
+Branch from `master`, one Linear issue per pull request with its ID in the title, for example `feat: popup (SI-600)`. Conventional commit messages.
