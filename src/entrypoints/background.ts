@@ -6,6 +6,7 @@
  */
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { HOSTS, injectIntoOpenTabs, syncContentScript } from '../lib/access';
 import type { Message } from '../lib/messages';
 import { migrateLegacy, type Session, type Settings } from '../lib/settings';
 import { computeBadgeTotal } from '../lib/stats';
@@ -20,6 +21,19 @@ export default defineBackground(() => {
 	let queue: Promise<void> = Promise.resolve();
 	const serial = (task: () => Promise<void>) =>
 		(queue = queue.then(task).catch((error: unknown) => console.error(error)));
+
+	// The content script runs where the user allowed it (SI-614). An update clears registered
+	// scripts, so install registers again, before the migration below.
+	const sync = () => serial(async () => void (await syncContentScript()));
+	browser.runtime.onInstalled.addListener(sync);
+	browser.runtime.onStartup.addListener(sync);
+	browser.permissions.onRemoved.addListener(sync);
+	browser.permissions.onAdded.addListener(({ origins }) =>
+		serial(async () => {
+			await syncContentScript();
+			await injectIntoOpenTabs(origins);
+		})
+	);
 
 	browser.runtime.onInstalled.addListener(({ reason }) =>
 		serial(async () => {
@@ -64,9 +78,18 @@ export default defineBackground(() => {
 	// The content scripts re-render on the storage change and report counts, which sets the badge.
 	browser.commands.onCommand.addListener((command) => {
 		if (command !== 'toggle-highlighting') return;
+		// A shortcut counts as a user gesture only until the first await, so access is asked for at
+		// once, before knowing the direction (no prompt once allowed). Chrome may refuse it here.
+		const allowed = browser.permissions.request({ origins: HOSTS }).catch(() => false);
 		return serial(async () => {
 			const { activated } = (await storage.get('activated')) as Partial<Settings>;
 			await storage.set({ activated: !activated });
+			// Turned on without access: the popup says so and offers it. Not awaited here, so an
+			// unanswered prompt doesn't hold up the queue.
+			if (activated) return;
+			void allowed.then(async (ok) => {
+				if (!ok) await browser.action.openPopup().catch(() => {});
+			});
 		});
 	});
 

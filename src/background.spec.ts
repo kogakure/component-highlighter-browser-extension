@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import background from './entrypoints/background';
@@ -20,14 +20,32 @@ const report = (tabId: number, stats: TabStats) =>
 	);
 const badge = (tabId: number) => fakeBrowser.action.getBadgeText({ tabId });
 
-// fakeBrowser doesn't mock commands.onCommand.
+// fakeBrowser doesn't mock commands.onCommand or the permission events.
 let onCommand: (command: string) => Promise<void> | undefined;
 Object.assign(fakeBrowser.commands, {
 	onCommand: { addListener: (listener: typeof onCommand) => (onCommand = listener) }
 });
+let onAdded: (permissions: Browser.permissions.Permissions) => Promise<void>;
+Object.assign(fakeBrowser.permissions, {
+	onAdded: { addListener: (listener: typeof onAdded) => (onAdded = listener) },
+	onRemoved: { addListener: () => {} }
+});
 
+let granted: string[];
+let registered: string[][];
 beforeEach(() => {
 	fakeBrowser.reset();
+	vi.restoreAllMocks();
+	granted = [];
+	registered = [];
+	const { permissions, scripting, tabs } = fakeBrowser;
+	vi.spyOn(permissions, 'getAll').mockImplementation(async () => ({ origins: granted }));
+	vi.spyOn(scripting, 'getRegisteredContentScripts').mockResolvedValue([] as never);
+	vi.spyOn(scripting, 'registerContentScripts').mockImplementation(async ([script]) => {
+		registered.push(script!.matches!);
+	});
+	vi.spyOn(tabs, 'query').mockResolvedValue([] as never);
+	vi.spyOn(permissions, 'request').mockResolvedValue(true as never);
 	background.main();
 });
 
@@ -185,5 +203,46 @@ describe('keyboard shortcut', () => {
 	it('ignores other commands', async () => {
 		await onCommand('something-else');
 		expect(await storage.get(null)).toEqual({});
+	});
+});
+
+describe('site access', () => {
+	it('registers the content script on install when access is there, as after a 1.2.0 update', async () => {
+		granted = ['http://*/*', 'https://*/*'];
+		await install();
+		expect(registered).toEqual([granted]);
+	});
+
+	it('registers nothing on a fresh install, and the allowed sites once granted', async () => {
+		await install();
+		expect(registered).toEqual([]);
+		granted = ['http://*/*', 'https://*/*'];
+		await onAdded({ origins: granted });
+		expect(registered).toEqual([granted]);
+		expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: granted });
+	});
+});
+
+describe('keyboard shortcut without access', () => {
+	it('asks for every site, and opens the popup when turned on without it', async () => {
+		const request = vi.spyOn(fakeBrowser.permissions, 'request').mockRejectedValue(new Error());
+		const openPopup = vi.spyOn(fakeBrowser.action, 'openPopup').mockResolvedValue(undefined);
+		await onCommand('toggle-highlighting');
+		expect(request).toHaveBeenCalledWith({ origins: ['http://*/*', 'https://*/*'] });
+		expect(await storage.get('activated')).toEqual({ activated: true });
+		await vi.waitFor(() => expect(openPopup).toHaveBeenCalledOnce());
+
+		await onCommand('toggle-highlighting');
+		expect(await storage.get('activated')).toEqual({ activated: false });
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(openPopup).toHaveBeenCalledOnce();
+	});
+
+	it("doesn't open the popup once access is granted", async () => {
+		const openPopup = vi.spyOn(fakeBrowser.action, 'openPopup').mockResolvedValue(undefined);
+		await onCommand('toggle-highlighting');
+		expect(await storage.get('activated')).toEqual({ activated: true });
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(openPopup).not.toHaveBeenCalled();
 	});
 });

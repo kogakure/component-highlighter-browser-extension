@@ -34,7 +34,7 @@ There is no account and no server: the extension makes no network requests, and 
 
 1. Load `.output/firefox-mv3/manifest.json` in `about:debugging#/runtime/this-firefox` ("Load Temporary Add-on…").
 2. Run `node e2e/server.ts` and open <http://localhost:5577/page.html>, a page with `data-component` attributes. The content script runs only on http(s) pages, so open it through the server, not as a file.
-3. Click the toolbar icon and press **Activate**. The elements get outlines and the toolbar badge shows the count. **Show info labels** adds a label with each element's `data-component` value.
+3. Click the toolbar icon and press **Activate**, and allow access to all websites when Firefox asks: the add-on installs with optional host permissions only, and registers its content script (`scripting.registerContentScripts`) once allowed. The elements get outlines and the toolbar badge shows the count. **Show info labels** adds a label with each element's `data-component` value.
 4. The options page (the add-on's Preferences in `about:addons`) sets the attribute, the colors, extra sets and custom CSS.
 
 ## `web-ext lint`

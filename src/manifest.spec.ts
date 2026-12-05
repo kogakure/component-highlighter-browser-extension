@@ -2,7 +2,7 @@
  * Builds both extensions from the one codebase and checks what they ask the browser for (SI-596).
  */
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 type Manifest = Record<string, unknown> & {
 	permissions?: string[];
 	host_permissions?: string[];
+	optional_host_permissions?: string[];
 };
 
 const root = join(import.meta.dirname, '..');
@@ -55,10 +56,11 @@ describe.each(['chrome', 'firefox'] as const)('the %s manifest', (browser) => {
 		expect(m.options_ui).toMatchObject({ page: 'options.html', open_in_tab: true });
 	});
 
-	it('asks for storage and every http and https page, nothing more', () => {
+	it('asks for storage and scripting, and for every http and https page only later', () => {
 		const m = manifests[browser];
-		expect(m.permissions).toEqual(['storage']);
-		expect(m.host_permissions?.sort()).toEqual(['http://*/*', 'https://*/*']);
+		expect(m.permissions).toEqual(['storage', 'scripting']);
+		expect(m).not.toHaveProperty('host_permissions');
+		expect(m.optional_host_permissions?.sort()).toEqual(['http://*/*', 'https://*/*']);
 	});
 
 	it('has a shortcut for the popup and one that turns highlighting on and off', () => {
@@ -71,16 +73,13 @@ describe.each(['chrome', 'firefox'] as const)('the %s manifest', (browser) => {
 		});
 	});
 
-	it('runs the content script with its CSS in every frame of http and https pages when idle', () => {
-		expect(manifests[browser].content_scripts).toEqual([
-			{
-				matches: ['http://*/*', 'https://*/*'],
-				all_frames: true,
-				run_at: 'document_idle',
-				js: ['content-scripts/content.js'],
-				css: ['content-scripts/content.css']
-			}
-		]);
+	it('leaves the content script out, but builds the files the background registers', async () => {
+		// In content_scripts its matches would count as host permissions at install (SI-614).
+		expect(manifests[browser]).not.toHaveProperty('content_scripts');
+		expect(manifests[browser]).not.toHaveProperty('web_accessible_resources');
+		for (const file of ['content-scripts/content.js', 'content-scripts/content.css']) {
+			await expect(access(join(outDir, `${browser}-mv3`, file))).resolves.toBeUndefined();
+		}
 	});
 });
 

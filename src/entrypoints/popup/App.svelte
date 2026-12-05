@@ -1,8 +1,8 @@
 <!-- The popup: counts on the active tab, one tab per set, the set's mode, and the global toggles. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { browser } from 'wxt/browser';
-	import { originsFor, unreachable, type Unreachable } from '../../lib/access';
+	import { browser, type Browser } from 'wxt/browser';
+	import { HOSTS, originsFor, unreachable, type Unreachable } from '../../lib/access';
 	import type { RefreshMessage } from '../../lib/messages';
 	import type { Mode, Session, Set, Settings, TabStats } from '../../lib/settings';
 	import { computeBadgeTotal } from '../../lib/stats';
@@ -17,8 +17,8 @@
 	];
 
 	let loaded = $state(false);
+	let tab: Browser.tabs.Tab | undefined;
 	let tabId: number | undefined;
-	let tabUrl: string | undefined;
 	let blocked = $state<Unreachable>();
 	let sets = $state<Set[]>([]);
 	let tabStats = $state<TabStats>({});
@@ -46,13 +46,26 @@
 	}
 
 	function askForAccess() {
-		// Straight from the click: the browser only asks during a user gesture. Firefox may close the
-		// popup for the prompt; reopened, it lands on 'reload'.
-		void browser.permissions.request({ origins: originsFor(tabUrl) }).then(async (granted) => {
-			if (!granted) return;
-			if (tabId != null) await browser.tabs.reload(tabId);
-			window.close();
+		// Straight from the click: the browser only asks during a user gesture. The background starts
+		// the content script in the open tabs once allowed.
+		void browser.permissions.request({ origins: originsFor(tab?.url) }).then((granted) => {
+			if (granted) window.close();
 		});
+	}
+
+	function toggle() {
+		// The first Activate asks for every site (SI-614); with access already there, nothing shows.
+		// Activated is written first: Firefox may close the popup for the prompt.
+		if (!activated) {
+			void browser.permissions.request({ origins: HOSTS }).then(async (granted) => {
+				if (tabId == null) return;
+				// Read the tab again: with access its URL shows. Once allowed, the background starts the
+				// content script in this tab, so it needs no reload.
+				const state = await unreachable(await browser.tabs.get(tabId));
+				blocked = granted && state === 'reload' ? undefined : state;
+			});
+		}
+		void storage.set({ activated: !activated });
 	}
 
 	function selectSet(id: string) {
@@ -78,9 +91,8 @@
 		};
 
 		(async () => {
-			const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+			[tab] = await browser.tabs.query({ active: true, currentWindow: true });
 			tabId = tab?.id;
-			tabUrl = tab?.url;
 			// Sets are in sync storage, the rest in local.
 			browser.storage.onChanged.addListener(onChanged);
 			session.onChanged.addListener(onSessionChanged);
@@ -207,7 +219,7 @@
 				type="button"
 				class="toggle {activated ? 'button-tertiary' : 'button-primary'}"
 				disabled={!loaded}
-				onclick={() => void storage.set({ activated: !activated })}
+				onclick={toggle}
 			>
 				{activated ? 'Deactivate' : 'Activate'}
 			</button>
@@ -350,7 +362,7 @@
 
 	.set-tab.active .set-tab-count {
 		background: var(--tab-color, var(--color-primary));
-		color: #fff;
+		color: var(--color-on-accent);
 	}
 
 	/* Fieldsets */
@@ -389,7 +401,7 @@
 	}
 
 	label:hover {
-		background: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.05));
+		background: var(--bg-hover);
 	}
 
 	label:has(input[type='radio']:checked) {
@@ -463,21 +475,21 @@
 
 	/* Activate: neutral dark or light, not blue */
 	.toggle.button-primary {
-		background: light-dark(#1d2124, #e2e8f0);
-		color: light-dark(#ffffff, #1a1d2e);
+		background: var(--bg-strong);
+		color: var(--color-on-strong);
 	}
 
 	.toggle.button-primary:hover:not(:disabled) {
-		background: light-dark(#2d3748, #f0f4f8);
+		background: var(--bg-strong-hover);
 	}
 
 	/* Deactivate: subtle surface */
 	.toggle.button-tertiary {
-		background: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.07));
+		background: var(--bg-subtle);
 		color: var(--color-text);
 	}
 
 	.toggle.button-tertiary:hover:not(:disabled) {
-		background: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12));
+		background: var(--bg-subtle-hover);
 	}
 </style>

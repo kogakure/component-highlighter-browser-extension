@@ -11,6 +11,8 @@ export default defineConfig({
 	imports: false,
 	// WXT builds Firefox as MV2 unless told.
 	manifestVersion: 3,
+	// `pnpm test:e2e` builds here with E2E=1: Playwright can't answer the access prompt.
+	...(process.env.E2E ? { outDir: '.output/e2e' } : {}),
 	// `pnpm zip`: component-highlighter-<version>-{chrome,firefox,sources}.zip in .output/. The
 	// sources zip is for addons.mozilla.org: what a reviewer needs to rebuild the Firefox zip
 	// (REVIEW.md) and the fixture page to test it.
@@ -30,9 +32,13 @@ export default defineConfig({
 	manifest: ({ browser }) => ({
 		name: 'Component Highlighter',
 		description: 'Highlights the elements on a page that carry a data attribute you choose.',
-		permissions: ['storage'],
-		// The content script highlights on every page, as in 1.2.0; the store listing keeps these.
-		host_permissions: ['http://*/*', 'https://*/*'],
+		// `scripting` registers the content script once the user allows sites (src/lib/access.ts).
+		permissions: ['storage', 'scripting'],
+		// Asked for on the first Activate, so installing shows no warning. Chrome keeps the access
+		// that 1.2.0 users granted when it moves from required to optional.
+		optional_host_permissions: ['http://*/*', 'https://*/*'],
+		// The e2e build starts with access, like an update from 1.2.0; never in a release build.
+		...(process.env.E2E ? { host_permissions: ['http://*/*', 'https://*/*'] } : {}),
 		// Both keys can be changed in chrome://extensions/shortcuts and Firefox's add-on shortcuts.
 		commands: {
 			_execute_action: { suggested_key: { default: 'Alt+Shift+C' } },

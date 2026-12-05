@@ -30,7 +30,7 @@ body {
 	position: sticky;
 	top: 0;
 	z-index: 10;
-	background: light-dark(rgba(255, 255, 255, 0.85), rgba(22, 28, 36, 0.85));
+	background: var(--bg-header);
 }
 
 .app-title {
@@ -68,7 +68,7 @@ body {
 }
 
 .save-status.saved {
-	color: light-dark(#16a34a, #4ade80);
+	color: var(--color-success);
 	opacity: 1;
 }
 
@@ -345,10 +345,8 @@ input[type='range'] {
 
 .preview-card {
 	align-items: center;
-	background: light-dark(
-		repeating-conic-gradient(#e5e7eb 0% 25%, transparent 0% 50%) 0 0 / 20px 20px,
-		repeating-conic-gradient(#1e2533 0% 25%, transparent 0% 50%) 0 0 / 20px 20px
-	);
+	background: repeating-conic-gradient(var(--color-checker) 0% 25%, transparent 0% 50%) 0 0 / 20px
+		20px;
 	border-radius: 8px;
 	display: flex;
 	height: 100px;
@@ -359,7 +357,7 @@ input[type='range'] {
 
 .preview-component {
 	align-items: center;
-	background: light-dark(#f8f9fa, #252d3d);
+	background: var(--bg-preview);
 	border-radius: 4px;
 	display: flex;
 	height: 44px;
@@ -438,7 +436,7 @@ textarea::placeholder {
 
 .import-error,
 .sync-notice {
-	color: light-dark(#dc2626, #f87171);
+	color: var(--color-error);
 	font-size: 12px;
 }
 

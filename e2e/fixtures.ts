@@ -4,7 +4,8 @@ import type { Session, Settings } from '../src/lib/settings.ts';
 
 export { makeSet } from '../src/lib/settings.ts';
 
-const EXT_PATH = path.resolve(import.meta.dirname, '../.output/chrome-mv3');
+// Built by `pnpm test:e2e` with E2E=1: it starts with access to every site (wxt.config.ts).
+const EXT_PATH = path.resolve(import.meta.dirname, '../.output/e2e/chrome-mv3');
 
 // The service worker's global; the specs only use storage.local, storage.sync and storage.session.
 declare const chrome: typeof import('wxt/browser').browser;
