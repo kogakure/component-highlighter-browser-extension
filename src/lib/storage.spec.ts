@@ -16,6 +16,12 @@ describe('fitsSync', () => {
 		expect(fitsSync('customCSS', 'ü'.repeat(4000))).toBe(true);
 		expect(fitsSync('customCSS', 'ü'.repeat(4100))).toBe(false);
 	});
+
+	it('counts the characters Chrome escapes as 6 bytes', () => {
+		expect(fitsSync('customCSS', '<'.repeat(1363))).toBe(true);
+		expect(fitsSync('customCSS', '<'.repeat(1364))).toBe(false);
+		expect(fitsSync('customCSS', '\u2028'.repeat(1364))).toBe(false);
+	});
 });
 
 describe('saveSynced and loadSettings', () => {

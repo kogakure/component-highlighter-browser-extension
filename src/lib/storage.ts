@@ -13,7 +13,9 @@ export type SyncKey = (typeof SYNC_KEYS)[number];
 const QUOTA_BYTES_PER_ITEM = 8192;
 
 export function fitsSync(key: string, value: unknown): boolean {
-	return new TextEncoder().encode(key + JSON.stringify(value)).length <= QUOTA_BYTES_PER_ITEM;
+	// Chrome writes <, U+2028 and U+2029 as \uXXXX (6 bytes); JSON.stringify doesn't escape them.
+	const json = JSON.stringify(value).replace(/[<\u2028\u2029]/g, '\\u0000');
+	return new TextEncoder().encode(key + json).length <= QUOTA_BYTES_PER_ITEM;
 }
 
 /**

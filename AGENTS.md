@@ -44,7 +44,7 @@ pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in
 | `src/lib/access.ts`                | `unreachable`: why the content script didn't answer (`restricted`, `no-access`, `reload`); `originsFor`.                                                        |
 | `src/lib/messages.ts`              | The runtime message types.                                                                                                                                      |
 | `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                                |
-| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                                      |
+| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options, sync quota.                                          |
 | `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                                  |
 
 ## Storage schema (`browser.storage.local` and `browser.storage.sync`)

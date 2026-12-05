@@ -4,7 +4,7 @@
 
 Component Highlighter outlines the elements on a page that carry a data attribute you choose (`data-component` by default), so you see which UI component is which. One codebase builds the Chrome and the Firefox extension, both Manifest V3, with [WXT](https://wxt.dev) and Svelte.
 
-It collects nothing: no account, no network requests, and your settings never leave the browser.
+It collects nothing: no account, no network requests, and your settings stay in your browser (the browser's own sync carries sets and custom CSS to your other computers, if you have it on).
 
 ## Install
 
@@ -57,7 +57,7 @@ Sets and custom CSS sync to your other computers through the browser's sync (`st
 | `storage`                                       | Keeps your settings (`storage.local`, sets and custom CSS in `storage.sync`) and each tab's match counts until the browser closes (`storage.session`). |
 | Host permissions `http://*/*` and `https://*/*` | Runs the content script that finds, counts and highlights the elements on the pages you open.                                                          |
 
-The browser shows the host permissions as "read and change your data on all websites". The extension only reads the data attribute you choose and adds classes and labels; it sends nothing anywhere. In Firefox it declares that it collects no data (`data_collection_permissions: none`).
+The browser shows the host permissions as "read and change your data on all websites". The extension only reads the data attribute you choose and adds classes and labels; it sends nothing anywhere itself. In Firefox it declares that it collects no data (`data_collection_permissions: none`).
 
 ## Develop
 

@@ -11,7 +11,7 @@
 		type OutlineStyle,
 		type Set as HighlightSet
 	} from '../../lib/settings.ts';
-	import { loadSettings, saveSynced } from '../../lib/storage.ts';
+	import { fitsSync, loadSettings, saveSynced } from '../../lib/storage.ts';
 
 	const COLOR_NAMES = ['Blue', 'Green', 'Amber', 'Red', 'Purple'];
 	const CSS_PLACEHOLDER = '.highlighted-component { outline-color: hotpink; }';
@@ -23,19 +23,30 @@
 	let customColorOpen = $state(false);
 	let previewLabel = $state(false);
 	let importError = $state('');
-	let syncNotice = $state('');
+	let saveError = $state('');
 	let fileInput: HTMLInputElement;
 
 	const active = $derived(sets.find((s) => s.id === activeId) ?? sets[0]!);
 	const isPreset = $derived(PRESET_COLORS.includes(active.highlightColor.toLowerCase()));
 	const showCustomColor = $derived(customColorOpen || !isPreset);
 	const attr = $derived(active.dataAttribute.trim() || SET_DEFAULTS.dataAttribute);
+	const syncNotice = $derived(
+		!fitsSync('customCSS', customCSS)
+			? 'The custom CSS is over 8 KB, too big to sync. It is saved in this browser only.'
+			: !fitsSync('sets', sets)
+				? 'The sets are over 8 KB, too big to sync. They are saved in this browser only.'
+				: ''
+	);
 
 	// Values this page wrote, so their storage echo doesn't overwrite what is being typed.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping only, nothing renders it
 	const written = new Set<string>();
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
 	let statusTimer: ReturnType<typeof setTimeout> | undefined;
+	// What storage holds, so a save writes only what changed. Writing an unchanged custom CSS from
+	// a browser that never got it (too big to sync elsewhere) would overwrite it with an empty one.
+	let storedSets: string | undefined;
+	let storedCSS = '';
 
 	function save(delay = 0) {
 		status = 'saving';
@@ -43,18 +54,27 @@
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(async () => {
 			const stored = normalizeSets($state.snapshot(sets));
-			written.add('sets' + JSON.stringify(stored));
-			written.add('css' + customCSS);
+			const json = JSON.stringify(stored);
+			const css = customCSS;
+			const patch: { sets?: HighlightSet[]; customCSS?: string } = {};
+			if (json !== storedSets) {
+				patch.sets = stored;
+				written.add('sets' + json);
+			}
+			if (css !== storedCSS) {
+				patch.customCSS = css;
+				written.add('css' + css);
+			}
 			try {
-				const kept = await saveSynced({ sets: stored, customCSS });
-				syncNotice = kept.length
-					? `${kept.includes('customCSS') ? 'The custom CSS is' : 'The sets are'} over 8 KB, too big to sync. Saved in this browser only.`
-					: '';
+				await saveSynced(patch);
 			} catch (error) {
 				status = '';
-				syncNotice = `Couldn't save: ${error instanceof Error ? error.message : String(error)}`;
+				saveError = `Couldn't save: ${error instanceof Error ? error.message : String(error)}`;
 				return;
 			}
+			storedSets = json;
+			storedCSS = css;
+			saveError = '';
 			status = 'saved';
 			statusTimer = setTimeout(() => (status = ''), 2000);
 		}, delay);
@@ -68,15 +88,21 @@
 		loadSettings(['sets', 'customCSS']).then((data) => {
 			applySets(data.sets);
 			customCSS = typeof data.customCSS === 'string' ? data.customCSS : '';
+			storedSets = JSON.stringify(data.sets);
+			storedCSS = customCSS;
 		});
 		// Changes from the popup or another options tab.
 		// A removal is a value moving between sync and local storage; the other area has it.
 		const onChanged = (changes: Record<string, { newValue?: unknown }>) => {
 			const next = changes.sets?.newValue;
-			if (next != null && !written.delete('sets' + JSON.stringify(next))) applySets(next);
+			if (next != null) {
+				storedSets = JSON.stringify(next);
+				if (!written.delete('sets' + storedSets)) applySets(next);
+			}
 			const css = changes.customCSS?.newValue;
-			if (css != null && !written.delete('css' + css)) {
-				customCSS = typeof css === 'string' ? css : '';
+			if (typeof css === 'string') {
+				storedCSS = css;
+				if (!written.delete('css' + css)) customCSS = css;
 			}
 		};
 		browser.storage.onChanged.addListener(onChanged);
@@ -412,7 +438,7 @@
 					placeholder={CSS_PLACEHOLDER}
 					bind:value={customCSS}
 					oninput={() => save(400)}></textarea>
-				<p class="sync-notice" role="status">{syncNotice}</p>
+				<p class="sync-notice" role="status">{saveError || syncNotice}</p>
 			</div>
 		</section>
 

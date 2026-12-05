@@ -59,15 +59,51 @@ describe('options page', () => {
 		textarea.value = 'a{}'.repeat(3000);
 		textarea.dispatchEvent(new Event('input', { bubbles: true }));
 		const notice = () => document.querySelector('.sync-notice')?.textContent?.trim();
-		await vi.waitFor(() => expect(notice()).toMatch(/custom CSS is over 8 KB/), { timeout: 1000 });
-		expect((await fakeBrowser.storage.local.get('customCSS')).customCSS).toBe(textarea.value);
+		flushSync();
+		expect(notice()).toMatch(/custom CSS is over 8 KB/);
+		await vi.waitFor(
+			async () =>
+				expect((await fakeBrowser.storage.local.get('customCSS')).customCSS).toBe(textarea.value),
+			{ timeout: 1000 }
+		);
 		expect(await storage.get('customCSS')).toEqual({ customCSS: undefined });
 		expect(textarea.value).toHaveLength(9000);
 
 		textarea.value = 'a{}';
 		textarea.dispatchEvent(new Event('input', { bubbles: true }));
-		await vi.waitFor(() => expect(notice()).toBe(''), { timeout: 1000 });
-		expect(await storage.get('customCSS')).toEqual({ customCSS: 'a{}' });
+		flushSync();
+		expect(notice()).toBe('');
+		await vi.waitFor(
+			async () => expect(await storage.get('customCSS')).toEqual({ customCSS: 'a{}' }),
+			{ timeout: 1000 }
+		);
+	});
+
+	it('leaves a custom CSS kept in another browser alone when a set changes', async () => {
+		// Another browser's CSS was too big to sync, so sync has none and this browser shows none.
+		await open();
+		const input = document.querySelector<HTMLInputElement>('#set-name')!;
+		input.value = 'Renamed';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await vi.waitFor(async () => expect((await stored())[0]?.name).toBe('Renamed'), {
+			timeout: 1000
+		});
+		await storage.remove('customCSS');
+		input.value = 'Again';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await vi.waitFor(async () => expect((await stored())[0]?.name).toBe('Again'), {
+			timeout: 1000
+		});
+		expect(await storage.get('customCSS')).toEqual({ customCSS: undefined });
+	});
+
+	it('shows the sync notice on open when the custom CSS is too big', async () => {
+		await storage.remove('customCSS');
+		await fakeBrowser.storage.local.set({ customCSS: 'a{}'.repeat(3000) });
+		await open();
+		await vi.waitFor(() =>
+			expect(document.querySelector('.sync-notice')?.textContent).toMatch(/over 8 KB/)
+		);
 	});
 
 	it('does not delete the last set', async () => {
