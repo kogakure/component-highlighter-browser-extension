@@ -32,6 +32,11 @@ beforeEach(async () => {
 	] as never);
 	vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockResolvedValue(undefined);
 	vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(true as never);
+	vi.spyOn(fakeBrowser.tabs, 'get').mockResolvedValue({
+		id: tabId,
+		url: 'https://example.com/',
+		status: 'complete'
+	} as never);
 	await storage.set({
 		sets: [a, b],
 		activated: false,
@@ -156,15 +161,6 @@ describe('popup', () => {
 		expect(request).toHaveBeenCalledOnce();
 	});
 
-	it('says the site has no access when Activate is denied', async () => {
-		vi.spyOn(fakeBrowser.permissions, 'request').mockResolvedValue(false as never);
-		await open();
-		vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(false as never);
-		$<HTMLButtonElement>('.toggle').click();
-		await vi.waitFor(() => expect($('.notice').textContent).toContain('no access to this site'));
-		expect((await storage.get('activated')).activated).toBe(true);
-	});
-
 	it("updates the counts for this tab and ignores other tabs'", async () => {
 		await open();
 		const { setStats } = (await storage.get('setStats')) as { setStats: object };
@@ -193,6 +189,57 @@ describe('popup', () => {
 			vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockRejectedValue(new Error('none'));
 		};
 		const notice = () => vi.waitFor(() => expect(document.querySelector('.notice')).not.toBeNull());
+
+		it('on a fresh install, shows the counts once the first Activate is allowed', async () => {
+			onTab({ status: 'complete' });
+			vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(false as never);
+			await open();
+			await notice();
+			expect($('.notice').textContent).toContain('no access to this site');
+
+			vi.spyOn(fakeBrowser.permissions, 'request').mockImplementation(async () => {
+				vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(true as never);
+				return true;
+			});
+			const tab = { id: tabId, url: 'https://example.com/', status: 'complete' };
+			vi.spyOn(fakeBrowser.tabs, 'get').mockResolvedValue(tab as never);
+			$<HTMLButtonElement>('.toggle').click();
+			await vi.waitFor(() => expect(document.querySelector('.notice')).toBeNull());
+			expect($('.component-counter-amount').textContent).toBe('5');
+			expect((await storage.get('activated')).activated).toBe(true);
+		});
+
+		it('says the site has no access when the first Activate is denied', async () => {
+			onTab({ status: 'complete' });
+			vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(false as never);
+			vi.spyOn(fakeBrowser.permissions, 'request').mockResolvedValue(false as never);
+			vi.spyOn(fakeBrowser.tabs, 'get').mockResolvedValue({
+				id: tabId,
+				status: 'complete'
+			} as never);
+			await open();
+			await notice();
+			$<HTMLButtonElement>('.toggle').click();
+			await vi.waitFor(async () => expect((await storage.get('activated')).activated).toBe(true));
+			await vi.waitFor(() => expect(fakeBrowser.tabs.get).toHaveBeenCalledWith(tabId));
+			expect($('.notice').textContent).toContain('no access to this site');
+		});
+
+		it("still says it can't run on a browser page after Activate is allowed", async () => {
+			onTab({ status: 'complete' });
+			vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(false as never);
+			await open();
+			await notice();
+			vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(true as never);
+			vi.spyOn(fakeBrowser.permissions, 'request').mockResolvedValue(true as never);
+			// Chrome hides browser pages' URLs even with access to every site.
+			vi.spyOn(fakeBrowser.tabs, 'get').mockResolvedValue({
+				id: tabId,
+				status: 'complete'
+			} as never);
+			$<HTMLButtonElement>('.toggle').click();
+			await vi.waitFor(() => expect($('.notice').textContent).toContain("can't run on this page"));
+		});
 
 		it("says it can't run on a browser page, instead of the counts", async () => {
 			onTab({ url: 'chrome://extensions/', status: 'complete' });

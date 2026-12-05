@@ -185,10 +185,11 @@ describe('keyboard shortcut without access', () => {
 		await onCommand('toggle-highlighting');
 		expect(request).toHaveBeenCalledWith({ origins: ['http://*/*', 'https://*/*'] });
 		expect(await storage.get('activated')).toEqual({ activated: true });
-		expect(openPopup).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(openPopup).toHaveBeenCalledOnce());
 
 		await onCommand('toggle-highlighting');
 		expect(await storage.get('activated')).toEqual({ activated: false });
+		await new Promise((resolve) => setTimeout(resolve));
 		expect(openPopup).toHaveBeenCalledOnce();
 	});
 
@@ -196,6 +197,7 @@ describe('keyboard shortcut without access', () => {
 		const openPopup = vi.spyOn(fakeBrowser.action, 'openPopup').mockResolvedValue(undefined);
 		await onCommand('toggle-highlighting');
 		expect(await storage.get('activated')).toEqual({ activated: true });
+		await new Promise((resolve) => setTimeout(resolve));
 		expect(openPopup).not.toHaveBeenCalled();
 	});
 });

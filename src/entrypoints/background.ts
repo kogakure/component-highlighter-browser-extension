@@ -72,13 +72,17 @@ export default defineBackground(() => {
 	browser.commands.onCommand.addListener((command) => {
 		if (command !== 'toggle-highlighting') return;
 		// A shortcut counts as a user gesture only until the first await, so access is asked for at
-		// once, before knowing the direction (no prompt once allowed). Chrome refuses it here.
+		// once, before knowing the direction (no prompt once allowed). Chrome may refuse it here.
 		const allowed = browser.permissions.request({ origins: HOSTS }).catch(() => false);
 		return serial(async () => {
 			const { activated } = (await storage.get('activated')) as Partial<Settings>;
 			await storage.set({ activated: !activated });
-			// Turned on without access: the popup says so and offers it.
-			if (!activated && !(await allowed)) await browser.action.openPopup().catch(() => {});
+			// Turned on without access: the popup says so and offers it. Not awaited here, so an
+			// unanswered prompt doesn't hold up the queue.
+			if (activated) return;
+			void allowed.then(async (ok) => {
+				if (!ok) await browser.action.openPopup().catch(() => {});
+			});
 		});
 	});
 

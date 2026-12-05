@@ -54,7 +54,11 @@
 		// Activated is written first: Firefox may close the popup for the prompt.
 		if (!activated) {
 			void browser.permissions.request({ origins: HOSTS }).then(async (granted) => {
-				if (!granted && tab) blocked = await unreachable(tab);
+				if (tabId == null) return;
+				// Read the tab again: with access its URL shows. Once allowed, the background starts the
+				// content script in this tab, so it needs no reload.
+				const state = await unreachable(await browser.tabs.get(tabId));
+				blocked = granted && state === 'reload' ? undefined : state;
 			});
 		}
 		void storage.set({ activated: !activated });
