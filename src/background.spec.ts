@@ -17,6 +17,12 @@ const report = (tabId: number, stats: TabStats) =>
 	);
 const badge = (tabId: number) => fakeBrowser.action.getBadgeText({ tabId });
 
+// fakeBrowser doesn't mock commands.onCommand.
+let onCommand: (command: string) => Promise<void> | undefined;
+Object.assign(fakeBrowser.commands, {
+	onCommand: { addListener: (listener: typeof onCommand) => (onCommand = listener) }
+});
+
 beforeEach(() => {
 	fakeBrowser.reset();
 	background.main();
@@ -124,5 +130,19 @@ describe('per-tab counts and badge', () => {
 		await Promise.all([report(1, stats(1)), report(2, stats(2))]);
 		await fakeBrowser.tabs.onRemoved.trigger(1, { windowId: 1, isWindowClosing: false });
 		expect(await counts()).toEqual({ 2: stats(2) });
+	});
+});
+
+describe('keyboard shortcut', () => {
+	it('turns highlighting on and off', async () => {
+		await onCommand('toggle-highlighting');
+		expect(await storage.get('activated')).toEqual({ activated: true });
+		await onCommand('toggle-highlighting');
+		expect(await storage.get('activated')).toEqual({ activated: false });
+	});
+
+	it('ignores other commands', async () => {
+		await onCommand('something-else');
+		expect(await storage.get(null)).toEqual({});
 	});
 });

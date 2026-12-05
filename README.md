@@ -17,6 +17,15 @@ Updating from 1.2.0 keeps your settings. Settings from versions before configura
 
 Click the toolbar icon to open the popup and press **Activate**. Every element with the attribute, also inside iframes, gets an outline and a light fill in the set's color. **Deactivate** removes it again. The switch is global: it applies to every tab.
 
+### Keyboard shortcuts
+
+| Shortcut      | What it does                                    |
+| ------------- | ----------------------------------------------- |
+| `Alt+Shift+C` | Opens the popup.                                |
+| `Alt+Shift+K` | Turns highlighting on or off without the popup. |
+
+Change them in Chrome at `chrome://extensions/shortcuts`, in Firefox in the add-ons manager (gear menu → **Manage Extension Shortcuts**). If another extension already uses a key, the browser leaves it unset; pick one there.
+
 ### Popup
 
 - **On page** shows how many matching elements the page has. The toolbar icon shows the same number while highlighting is on ("999+" above 999).
@@ -91,6 +100,7 @@ Run this in Firefox 140 or later before each release.
 8. Export the settings in the options page, change something, import the file, and check that the old settings are back.
 9. Revoke the site access ("Manage extension" → Permissions, or the add-on's site menu) and open the popup: it says the page can't be reached.
 10. Check the popup and the options page in light and dark mode.
+11. Press `Alt+Shift+C`: the popup opens. Press `Alt+Shift+K` twice: highlighting turns off and on again in every tab. Change both keys under "Manage Extension Shortcuts" in the add-ons manager and try the new ones.
 
 ### Release
 

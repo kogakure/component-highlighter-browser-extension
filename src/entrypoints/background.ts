@@ -1,8 +1,8 @@
 /**
  * The background: migrates 1.2.0 settings on install, keeps each tab's match counts in session
- * storage and shows their total on the toolbar icon. It may stop at any time (service worker in
- * Chrome, event page in Firefox), so listeners are registered at once and all state lives in
- * storage.
+ * storage and shows their total on the toolbar icon, and turns highlighting on or off on the
+ * keyboard shortcut. It may stop at any time (service worker in Chrome, event page in Firefox), so
+ * listeners are registered at once and all state lives in storage.
  */
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
@@ -49,6 +49,15 @@ export default defineBackground(() => {
 			await browser.action.setBadgeBackgroundColor({ color: '#3b82f6' });
 			await browser.action.setBadgeTextColor({ color: '#ffffff' });
 			await browser.action.setBadgeText({ text: total < 1000 ? String(total) : '999+', tabId });
+		});
+	});
+
+	// The content scripts re-render on the storage change and report counts, which sets the badge.
+	browser.commands.onCommand.addListener((command) => {
+		if (command !== 'toggle-highlighting') return;
+		return serial(async () => {
+			const { activated } = (await storage.get('activated')) as Partial<Settings>;
+			await storage.set({ activated: !activated });
 		});
 	});
 

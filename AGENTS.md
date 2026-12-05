@@ -26,25 +26,25 @@ pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in
 
 ## Layout
 
-| Path                               | What it does                                                                                                                                               |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, host permissions, Firefox `browser_specific_settings.gecko`.                                            |
-| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings on install, keeps each tab's counts in session storage, sets the toolbar badge. No state in memory; storage writes are serialized. |
-| `src/entrypoints/content/index.ts` | Content script on `http(s)://*/*`, all frames, `document_idle`. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`.            |
-| `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                            |
-| `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                                 |
-| `src/assets/highlight.css`         | The highlight and label styles: injected into pages, and used by the options preview.                                                                      |
-| `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                            |
-| `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                                        |
-| `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                                      |
-| `src/lib/highlight.ts`             | `render`: classes, labels in the overlay, custom CSS; returns the counts. `RENDER_KEYS`, `positionBadge`, `repositionLabels`.                              |
-| `src/lib/stats.ts`                 | `computeBadgeTotal`: the sum of the enabled sets' counts.                                                                                                  |
-| `src/lib/options.ts`               | Options helpers: `PRESET_COLORS`, `nextSet`, `normalizeSets`.                                                                                              |
-| `src/lib/access.ts`                | `unreachable`: why the content script didn't answer (`restricted`, `no-access`, `reload`); `originsFor`.                                                   |
-| `src/lib/messages.ts`              | The runtime message types.                                                                                                                                 |
-| `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                           |
-| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                                 |
-| `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                             |
+| Path                               | What it does                                                                                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, host permissions, `commands`, Firefox `browser_specific_settings.gecko`.                                     |
+| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings, keeps each tab's counts (session storage), sets the badge, toggles `activated` on the shortcut. No state in memory; writes serialized. |
+| `src/entrypoints/content/index.ts` | Content script on `http(s)://*/*`, all frames, `document_idle`. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`.                 |
+| `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                                 |
+| `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                                      |
+| `src/assets/highlight.css`         | The highlight and label styles: injected into pages, and used by the options preview.                                                                           |
+| `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                                 |
+| `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                                             |
+| `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                                           |
+| `src/lib/highlight.ts`             | `render`: classes, labels in the overlay, custom CSS; returns the counts. `RENDER_KEYS`, `positionBadge`, `repositionLabels`.                                   |
+| `src/lib/stats.ts`                 | `computeBadgeTotal`: the sum of the enabled sets' counts.                                                                                                       |
+| `src/lib/options.ts`               | Options helpers: `PRESET_COLORS`, `nextSet`, `normalizeSets`.                                                                                                   |
+| `src/lib/access.ts`                | `unreachable`: why the content script didn't answer (`restricted`, `no-access`, `reload`); `originsFor`.                                                        |
+| `src/lib/messages.ts`              | The runtime message types.                                                                                                                                      |
+| `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                                |
+| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                                      |
+| `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                                  |
 
 ## Storage schema (`browser.storage.local`)
 
