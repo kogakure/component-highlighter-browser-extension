@@ -5,7 +5,7 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { makeSet, type Set as HighlightSet } from '../../lib/settings';
 import App from './App.svelte';
 
-const storage = fakeBrowser.storage.local;
+const storage = fakeBrowser.storage.sync;
 const pills = () => [...document.querySelectorAll('.set-pill')].map((p) => p.textContent?.trim());
 const button = (text: string) =>
 	[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
@@ -51,6 +51,23 @@ describe('options page', () => {
 		await vi.waitFor(async () => expect((await stored())[0]?.name).toBe('My'), { timeout: 1000 });
 		flushSync();
 		expect(input.value).toBe('My ');
+	});
+
+	it('keeps a custom CSS too big for sync in this browser and says so', async () => {
+		await open();
+		const textarea = document.querySelector('textarea')!;
+		textarea.value = 'a{}'.repeat(3000);
+		textarea.dispatchEvent(new Event('input', { bubbles: true }));
+		const notice = () => document.querySelector('.sync-notice')?.textContent?.trim();
+		await vi.waitFor(() => expect(notice()).toMatch(/custom CSS is over 8 KB/), { timeout: 1000 });
+		expect((await fakeBrowser.storage.local.get('customCSS')).customCSS).toBe(textarea.value);
+		expect(await storage.get('customCSS')).toEqual({ customCSS: undefined });
+		expect(textarea.value).toHaveLength(9000);
+
+		textarea.value = 'a{}';
+		textarea.dispatchEvent(new Event('input', { bubbles: true }));
+		await vi.waitFor(() => expect(notice()).toBe(''), { timeout: 1000 });
+		expect(await storage.get('customCSS')).toEqual({ customCSS: 'a{}' });
 	});
 
 	it('does not delete the last set', async () => {

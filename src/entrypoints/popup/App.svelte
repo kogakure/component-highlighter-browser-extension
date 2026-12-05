@@ -6,6 +6,7 @@
 	import type { RefreshMessage } from '../../lib/messages';
 	import type { Mode, Session, Set, Settings, TabStats } from '../../lib/settings';
 	import { computeBadgeTotal } from '../../lib/stats';
+	import { loadSettings, saveSynced } from '../../lib/storage';
 
 	const storage = browser.storage.local;
 	const session = browser.storage.session;
@@ -39,7 +40,9 @@
 		// Firefox can't clone Svelte's proxies into storage.
 		const snapshot = $state.snapshot(sets);
 		written.add(JSON.stringify(snapshot));
-		void storage.set({ sets: snapshot });
+		// shortcut: one sync write per keystroke in the search field; Chrome allows 120 a minute, so
+		// debounce here if users hit it.
+		saveSynced({ sets: snapshot }).catch((error: unknown) => console.error(error));
 	}
 
 	function askForAccess() {
@@ -59,9 +62,9 @@
 
 	onMount(() => {
 		const onChanged = (changes: Record<string, { newValue?: unknown }>) => {
-			if (changes.sets && !written.delete(JSON.stringify(changes.sets.newValue))) {
-				sets = (changes.sets.newValue as Set[] | undefined) ?? [];
-			}
+			// A removal is sets moving between sync and local storage; the other area has the value.
+			const next = changes.sets?.newValue as Set[] | undefined;
+			if (next && !written.delete(JSON.stringify(next))) sets = next;
 			if (changes.activated) activated = !!changes.activated.newValue;
 			if (changes.showInfo) showInfo = !!changes.showInfo.newValue;
 		};
@@ -78,10 +81,11 @@
 			const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
 			tabId = tab?.id;
 			tabUrl = tab?.url;
-			storage.onChanged.addListener(onChanged);
+			// Sets are in sync storage, the rest in local.
+			browser.storage.onChanged.addListener(onChanged);
 			session.onChanged.addListener(onSessionChanged);
 			const [data, { setStats }] = (await Promise.all([
-				storage.get(['sets', 'activated', 'showInfo', 'lastActiveSetId']),
+				loadSettings(['sets', 'activated', 'showInfo', 'lastActiveSetId']),
 				session.get('setStats')
 			])) as [Partial<Settings>, Partial<Session>];
 			sets = data.sets ?? [];
@@ -99,7 +103,7 @@
 		})();
 
 		return () => {
-			storage.onChanged.removeListener(onChanged);
+			browser.storage.onChanged.removeListener(onChanged);
 			session.onChanged.removeListener(onSessionChanged);
 		};
 	});

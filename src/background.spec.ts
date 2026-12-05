@@ -6,9 +6,12 @@ import type { StatsMessage } from './lib/messages';
 import { makeSet, OLD_KEYS, SET_DEFAULTS, type TabStats } from './lib/settings';
 
 const storage = fakeBrowser.storage.local;
+const local = storage;
 const session = fakeBrowser.storage.session;
+const sync = fakeBrowser.storage.sync;
 const counts = async () => (await session.get('setStats')).setStats;
 const install = () => fakeBrowser.runtime.onInstalled.trigger({ reason: 'install' } as never);
+const update = () => fakeBrowser.runtime.onInstalled.trigger({ reason: 'update' } as never);
 const report = (tabId: number, stats: TabStats) =>
 	fakeBrowser.runtime.onMessage.trigger(
 		{ type: 'CH_STATS', stats } satisfies StatsMessage,
@@ -63,6 +66,44 @@ describe('install migration', () => {
 			})
 		]);
 		for (const key of OLD_KEYS) expect(data).not.toHaveProperty(key);
+	});
+
+	it('keeps the defaults local on a fresh install, so they cannot overwrite synced sets', async () => {
+		await install();
+		expect(await sync.get(null)).toEqual({});
+	});
+
+	it('writes no default set on a fresh install when sets are already synced', async () => {
+		const sets = [makeSet({ name: 'Synced' })];
+		await sync.set({ sets });
+		await install();
+		expect(await local.get('sets')).toEqual({});
+		expect(await sync.get(null)).toEqual({ sets });
+	});
+
+	it('moves sets and custom CSS to sync on update', async () => {
+		const sets = [makeSet({ name: 'Mine' })];
+		await local.set({ sets, customCSS: 'a{}', activated: true });
+		await update();
+		expect(await sync.get(null)).toEqual({ sets, customCSS: 'a{}' });
+		expect(await local.get(null)).toEqual({ activated: true });
+	});
+
+	it('moves the flat 1.2.0 keys to sync as one set on update', async () => {
+		await local.set({ activated: true, highlightColor: '#ff0000' });
+		await update();
+		expect((await sync.get('sets')).sets).toEqual([
+			expect.objectContaining({ highlightColor: '#ff0000' })
+		]);
+		expect(await local.get(null)).toEqual({ activated: true, showInfo: false });
+	});
+
+	it("keeps synced sets on update instead of this browser's", async () => {
+		const synced = [makeSet({ name: 'Synced' })];
+		await sync.set({ sets: synced });
+		await local.set({ sets: [makeSet({ name: 'Local' })] });
+		await update();
+		expect(await sync.get(null)).toEqual({ sets: synced });
 	});
 
 	it('keeps migrated settings and removes the old local setStats', async () => {

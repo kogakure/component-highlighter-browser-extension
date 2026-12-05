@@ -436,9 +436,14 @@ textarea::placeholder {
 	gap: 8px;
 }
 
-.import-error {
+.import-error,
+.sync-notice {
 	color: light-dark(#dc2626, #f87171);
 	font-size: 12px;
+}
+
+.sync-notice {
+	margin: 8px 0 0;
 }
 
 /* ── Footer ─────────────────────────────────────────── */

@@ -11,6 +11,7 @@
 		type OutlineStyle,
 		type Set as HighlightSet
 	} from '../../lib/settings.ts';
+	import { loadSettings, saveSynced } from '../../lib/storage.ts';
 
 	const COLOR_NAMES = ['Blue', 'Green', 'Amber', 'Red', 'Purple'];
 	const CSS_PLACEHOLDER = '.highlighted-component { outline-color: hotpink; }';
@@ -22,6 +23,7 @@
 	let customColorOpen = $state(false);
 	let previewLabel = $state(false);
 	let importError = $state('');
+	let syncNotice = $state('');
 	let fileInput: HTMLInputElement;
 
 	const active = $derived(sets.find((s) => s.id === activeId) ?? sets[0]!);
@@ -43,7 +45,16 @@
 			const stored = normalizeSets($state.snapshot(sets));
 			written.add('sets' + JSON.stringify(stored));
 			written.add('css' + customCSS);
-			await browser.storage.local.set({ sets: stored, customCSS });
+			try {
+				const kept = await saveSynced({ sets: stored, customCSS });
+				syncNotice = kept.length
+					? `${kept.includes('customCSS') ? 'The custom CSS is' : 'The sets are'} over 8 KB, too big to sync. Saved in this browser only.`
+					: '';
+			} catch (error) {
+				status = '';
+				syncNotice = `Couldn't save: ${error instanceof Error ? error.message : String(error)}`;
+				return;
+			}
 			status = 'saved';
 			statusTimer = setTimeout(() => (status = ''), 2000);
 		}, delay);
@@ -54,22 +65,22 @@
 	}
 
 	onMount(() => {
-		browser.storage.local.get(['sets', 'customCSS']).then((data) => {
+		loadSettings(['sets', 'customCSS']).then((data) => {
 			applySets(data.sets);
 			customCSS = typeof data.customCSS === 'string' ? data.customCSS : '';
 		});
 		// Changes from the popup or another options tab.
+		// A removal is a value moving between sync and local storage; the other area has it.
 		const onChanged = (changes: Record<string, { newValue?: unknown }>) => {
-			if (changes.sets && !written.delete('sets' + JSON.stringify(changes.sets.newValue))) {
-				applySets(changes.sets.newValue);
-			}
-			if (changes.customCSS) {
-				const css = changes.customCSS.newValue;
-				if (!written.delete('css' + css)) customCSS = typeof css === 'string' ? css : '';
+			const next = changes.sets?.newValue;
+			if (next != null && !written.delete('sets' + JSON.stringify(next))) applySets(next);
+			const css = changes.customCSS?.newValue;
+			if (css != null && !written.delete('css' + css)) {
+				customCSS = typeof css === 'string' ? css : '';
 			}
 		};
-		browser.storage.local.onChanged.addListener(onChanged);
-		return () => browser.storage.local.onChanged.removeListener(onChanged);
+		browser.storage.onChanged.addListener(onChanged);
+		return () => browser.storage.onChanged.removeListener(onChanged);
 	});
 
 	function selectSet(id: string) {
@@ -401,6 +412,7 @@
 					placeholder={CSS_PLACEHOLDER}
 					bind:value={customCSS}
 					oninput={() => save(400)}></textarea>
+				<p class="sync-notice" role="status">{syncNotice}</p>
 			</div>
 		</section>
 

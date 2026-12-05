@@ -3,7 +3,7 @@
 export type Mode = 'all' | 'selected' | 'custom';
 export type OutlineStyle = 'solid' | 'dashed' | 'dotted';
 
-/** One configuration set, as stored in `storage.local.sets`. */
+/** One configuration set, as stored in `sets`. */
 export interface Set {
 	id: string;
 	name: string;
@@ -20,7 +20,7 @@ export interface Set {
 /** Match counts of one tab: `{ [setId]: { count, list } }`. */
 export type TabStats = Record<string, { count: number; list: string[] }>;
 
-/** Everything in `storage.local`. */
+/** The settings: `sets` and `customCSS` in `storage.sync` (see `storage.ts`), the rest in `storage.local`. */
 export interface Settings {
 	activated: boolean;
 	showInfo: boolean;

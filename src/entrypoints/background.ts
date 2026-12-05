@@ -1,5 +1,5 @@
 /**
- * The background: migrates 1.2.0 settings on install, keeps each tab's match counts in session
+ * The background: migrates 1.2.0 settings on install and moves sets and custom CSS to sync storage, keeps each tab's match counts in session
  * storage and shows their total on the toolbar icon, and turns highlighting on or off on the
  * keyboard shortcut. It may stop at any time (service worker in Chrome, event page in Firefox), so
  * listeners are registered at once and all state lives in storage.
@@ -9,6 +9,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import type { Message } from '../lib/messages';
 import { migrateLegacy, type Session, type Settings } from '../lib/settings';
 import { computeBadgeTotal } from '../lib/stats';
+import { loadSettings, saveSynced, SYNC_KEYS } from '../lib/storage';
 
 export default defineBackground(() => {
 	const storage = browser.storage.local;
@@ -20,16 +21,24 @@ export default defineBackground(() => {
 	const serial = (task: () => Promise<void>) =>
 		(queue = queue.then(task).catch((error: unknown) => console.error(error)));
 
-	browser.runtime.onInstalled.addListener(() =>
+	browser.runtime.onInstalled.addListener(({ reason }) =>
 		serial(async () => {
 			// Versions before 2.0 kept the counts in local storage.
 			await storage.remove('setStats');
 			const data = (await storage.get(null)) as Partial<Settings>;
-			if (Array.isArray(data.sets)) return;
-			// Fresh install, or an update from the flat keys before configuration sets.
-			const { keysToRemove, ...payload } = migrateLegacy(data);
-			await storage.remove(keysToRemove);
-			await storage.set(payload);
+			const synced = Array.isArray((await browser.storage.sync.get('sets')).sets);
+			if (!Array.isArray(data.sets) && !synced) {
+				// Fresh install, or an update from the flat keys before configuration sets.
+				const { keysToRemove, ...payload } = migrateLegacy(data);
+				await storage.remove(keysToRemove);
+				await storage.set(payload);
+			}
+			// Versions before 2.0 kept sets and custom CSS in local storage. Only on update: a fresh
+			// install keeps its default set local until the first edit, so it can't overwrite sets
+			// another browser synced. Sets already in sync win over this browser's.
+			if (reason !== 'update' || synced) return;
+			const local = (await storage.get([...SYNC_KEYS])) as Partial<Settings>;
+			if (Array.isArray(local.sets)) await saveSynced(local);
 		})
 	);
 
@@ -37,7 +46,7 @@ export default defineBackground(() => {
 		const tabId = sender.tab?.id;
 		if (message?.type !== 'CH_STATS' || tabId == null) return;
 		return serial(async () => {
-			const { activated, sets } = (await storage.get(['activated', 'sets'])) as Partial<Settings>;
+			const { activated, sets } = await loadSettings(['activated', 'sets']);
 			const { setStats } = (await session.get('setStats')) as Partial<Session>;
 			await session.set({ setStats: { ...setStats, [tabId]: message.stats } });
 

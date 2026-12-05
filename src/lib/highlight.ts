@@ -6,7 +6,7 @@
 import { buildSelector, getUniqueComponents } from './selector.ts';
 import type { Set as HighlightSet, Settings, TabStats } from './settings.ts';
 
-/** The settings that change what the page shows (`storage.local`). */
+/** The settings that change what the page shows (`storage.local`, sets and custom CSS in `storage.sync`). */
 export const RENDER_KEYS = ['activated', 'customCSS', 'sets', 'showInfo'] as const;
 export type RenderData = Partial<Pick<Settings, (typeof RENDER_KEYS)[number]>>;
 

@@ -8,6 +8,7 @@ import App from './App.svelte';
 
 const storage = fakeBrowser.storage.local;
 const session = fakeBrowser.storage.session;
+const sync = fakeBrowser.storage.sync;
 const a = makeSet({ name: 'A', highlightColor: '#ff0000' });
 const b = makeSet({ name: 'B', mode: 'selected', selectedComponent: 'Card' });
 let tabId: number;
@@ -16,7 +17,7 @@ let app: ReturnType<typeof mount>;
 const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
 const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('.set-tab')];
 const settle = () => vi.waitFor(() => expect($<HTMLButtonElement>('.toggle').disabled).toBe(false));
-const storedSets = async () => (await storage.get('sets')).sets as Set[];
+const storedSets = async () => (await sync.get('sets')).sets as Set[];
 
 async function open() {
 	app = mount(App, { target: document.body });
@@ -33,7 +34,8 @@ beforeEach(async () => {
 	] as never);
 	vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockResolvedValue(undefined);
 	vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(true as never);
-	await storage.set({ sets: [a, b], activated: false, showInfo: false });
+	await sync.set({ sets: [a, b] });
+	await storage.set({ activated: false, showInfo: false });
 	await session.set({
 		setStats: {
 			[tabId]: { [a.id]: { count: 3, list: [] }, [b.id]: { count: 2, list: ['Button', 'Card'] } }
@@ -73,7 +75,7 @@ describe('popup', () => {
 	it('falls back to the first set when the active one is deleted', async () => {
 		await storage.set({ lastActiveSetId: b.id });
 		await open();
-		await storage.set({ sets: [a] });
+		await sync.set({ sets: [a] });
 		flushSync();
 		expect(tabs()).toHaveLength(1);
 		expect(tabs()[0]!.classList).toContain('active');
@@ -105,13 +107,11 @@ describe('popup', () => {
 	});
 
 	it('keeps typed text when an older write of its own arrives late', async () => {
-		await storage.set({ sets: [{ ...a, mode: 'custom' }] });
+		await sync.set({ sets: [{ ...a, mode: 'custom' }] });
 		await open();
-		const realSet = storage.set.bind(storage);
+		const realSet = sync.set.bind(sync);
 		const writes: Record<string, unknown>[] = [];
-		const spy = vi
-			.spyOn(storage, 'set')
-			.mockImplementation(async (items) => void writes.push(items));
+		const spy = vi.spyOn(sync, 'set').mockImplementation(async (items) => void writes.push(items));
 		const search = $<HTMLInputElement>('input[type="text"]');
 		for (const value of ['c', 'ca']) {
 			search.value = value;
@@ -126,7 +126,7 @@ describe('popup', () => {
 
 	it('still shows set changes from elsewhere', async () => {
 		await open();
-		await storage.set({ sets: [{ ...a, name: 'Renamed' }] });
+		await sync.set({ sets: [{ ...a, name: 'Renamed' }] });
 		await vi.waitFor(() => expect(tabs()[0]!.textContent).toContain('Renamed'));
 	});
 

@@ -96,7 +96,7 @@ test.describe('Content script highlighting', () => {
 		sw
 	}) => {
 		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: true, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: true });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
