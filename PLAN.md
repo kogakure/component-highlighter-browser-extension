@@ -2,7 +2,7 @@
 
 Linear project: [Component Highlighter in Firefox](https://linear.app/kogakure/project/component-highlighter-in-firefox-b0cbaee74613) (P-SI-32).
 
-We rewrite the [Chrome extension](https://github.com/kogakure/chrome-extension-component-highlighter) (v1.2.0, [Chrome Web Store](https://chromewebstore.google.com/detail/component-highlighter/ekbddfmlknbbgegekjfkdkmeejdcelid)) with [WXT](https://wxt.dev), the same setup as the Hotaru extension (`hotaru-oss/apps/extension`). One codebase builds the Chrome and the Firefox extension, both Manifest V3. The feature set stays the same. Improvements are listed separately and are all optional.
+We rewrite the [Chrome extension](https://github.com/kogakure/chrome-extension-component-highlighter) (v1.2.0, [Chrome Web Store](https://chromewebstore.google.com/detail/component-highlighter/ekbddfmlknbbgegekjfkdkmeejdcelid)) with [WXT](https://wxt.dev), the same setup as the Hotaru extension (`hotaru-oss/apps/extension`). One codebase builds the Chrome and the Firefox extension, both Manifest V3. The feature set stays the same at first; eight improvements follow once it matches the old extension.
 
 The old extension is already Manifest V3. Nothing in it is Manifest V2. What ties it to Chrome:
 
@@ -28,7 +28,7 @@ The old README and AGENTS.md describe an older design (flat storage keys, one co
 | **Toolbar badge** | Sum of enabled sets' counts for the tab while activated ("999+" above 999), blue background, white text. Empty when deactivated. | Same. |
 | **Popup** | Total count "on page", one tab per set (set color, set count), last-used tab remembered (`lastActiveSetId`), mode radios with the value list or search field, "Show info labels", Activate/Deactivate. | Same features. Rebuilt in Svelte. |
 | **Options page** (opens in a tab) | Save status ("Saving…", "Saved"). Sets: pills, add (next preset color), rename, enable, delete (not the last one). Appearance: 5 preset swatches + custom color picker and hex field, outline style, width slider, reset. Live preview with an optional label. Target: attribute name with selector preview, reset. Custom CSS with clear. Backup: export JSON, import JSON (current and legacy format; bad files are silently ignored). Reset all. | Same features. Rebuilt in Svelte. |
-| **Migration** | `onInstalled` converts pre-sets storage (flat keys) to one set and removes the old keys. | Keep while we update the existing Chrome Web Store listing (see open questions). |
+| **Migration** | `onInstalled` converts pre-sets storage (flat keys) to one set and removes the old keys. | Keep: 2.0.0 updates the existing Chrome Web Store listing, so 1.2.0 users keep their settings. |
 | **Frames** | Content script runs in all frames (`all_frames: true`) on `http://*/*` and `https://*/*` at `document_idle`. | Same. |
 | **Permissions** | `storage`; host permissions `http://*/*`, `https://*/*`. | Same. No new permission, so Chrome users don't see a new warning on update. |
 | **Tests** | Vitest (jsdom) on `shared.js`: selector, stats, import, migration. Playwright (Chromium) e2e: highlight, multiple sets, per-tab stats. | Vitest with WXT's `fakeBrowser`, the same cases in TypeScript, plus a manifest spec for both builds. Playwright e2e on the Chrome build. |
@@ -63,7 +63,7 @@ REVIEW.md                build steps for AMO reviewers
 
 - `permissions: ['storage']`, `host_permissions: ['http://*/*', 'https://*/*']`, content script with `all_frames: true`, `options_ui: { open_in_tab: true }`, `action` with a popup.
 - Firefox only, under `browser_specific_settings.gecko`:
-  - `id`: proposed `component-highlighter@kogakure` (Hotaru's pattern). AMO ties the add-on to it for good, so the owner confirms it.
+  - `id: 'component-highlighter@kogakure'` (confirmed). AMO ties the add-on to it for good.
   - `strict_min_version: '140.0'`: the first desktop Firefox that knows `data_collection_permissions`. Same as Hotaru.
   - `data_collection_permissions: { required: ['none'] }`: the extension collects and sends nothing. AMO requires the key for new add-ons.
 - WXT writes `background.service_worker` for Chrome and `background.scripts` for Firefox from the same `background.ts`. The background keeps no state in memory; everything lives in storage, so it works as a service worker and as an event page.
@@ -79,7 +79,7 @@ REVIEW.md                build steps for AMO reviewers
 
 ## Store submission
 
-**Chrome Web Store:** upload `component-highlighter-<version>-chrome.zip` to the existing listing as an update. The version must be above 1.2.0 (proposed 2.0.0). Update the description (Chrome and Firefox), the screenshots if the UI changed, and the Privacy tab: single purpose, why `storage` and the host permissions are needed, and "no user data collected". No privacy policy URL is needed when no user data is collected.
+**Chrome Web Store:** upload `component-highlighter-<version>-chrome.zip` to the existing listing as an update. The new version is 2.0.0. Update the description (Chrome and Firefox), the screenshots if the UI changed, and the Privacy tab: single purpose, why `storage` and the host permissions are needed, and "no user data collected". No privacy policy URL is needed when no user data is collected.
 
 **Firefox Add-ons (AMO):**
 
@@ -92,32 +92,36 @@ REVIEW.md                build steps for AMO reviewers
 - Privacy policy: not required, since nothing is collected (`required: ['none']`). A one-line "collects nothing" in the README and listing is enough.
 - Listing: desktop Firefox. Firefox for Android needs version 142 for `data_collection_permissions` and a different popup layout, so it's out of scope.
 
-## Proposed improvements (all optional)
+## Improvements
 
-1. **Live updates on dynamic pages** (optional). Today new elements on single-page apps are only counted and highlighted when the popup opens. A debounced `MutationObserver` would keep highlights, labels and counts current. Why optional: costs performance on busy pages; needs care.
-2. **Keyboard shortcuts** (optional). `_execute_action` to open the popup, and a command to toggle highlighting without the popup. Why optional: new behavior, not in the old extension.
-3. **Per-tab counts in `storage.session`** (optional). Tab IDs restart with the browser, so old counts in `storage.local` can stick to the wrong tab, and the map grows if tabs close while the extension is off. Session storage clears on restart. Why optional: the old behavior works well enough.
-4. **Show an error when an import fails** (optional). Bad files are silently ignored now. Why optional: small, but a UI change.
-5. **Dark mode for the popup and options** (optional). They are light only. Why optional: visual update, owner's taste.
-6. **Ask for site access on first Activate instead of at install** (optional). `optional_host_permissions` plus `scripting.registerContentScripts` (Hotaru's badge pattern) removes the "read and change all your data on all websites" warning and speeds up store review. Why optional: an extra prompt for users, and existing Chrome users already granted it.
-7. **Click a label to copy its value** (optional). Handy for finding a component in code. Why optional: labels are `pointer-events: none` today so they never get in the way; this changes that.
-8. **Sync settings across devices** (optional). Sets and custom CSS are small enough for `storage.sync`. Why optional: changes where settings live; needs a migration.
+All eight are wanted. They come after the port reaches parity, in the Improvements milestone.
 
-## Open questions for the owner
+1. **Live updates on dynamic pages.** Today new elements on single-page apps are only counted and highlighted when the popup opens. A debounced `MutationObserver` keeps highlights, labels and counts current. Watch out: performance on busy pages.
+2. **Keyboard shortcuts.** `_execute_action` to open the popup, and a command to toggle highlighting without the popup.
+3. **Per-tab counts in `storage.session`.** Tab IDs restart with the browser, so old counts in `storage.local` can stick to the wrong tab, and the map grows if tabs close while the extension is off. Session storage clears on restart.
+4. **Show an error when an import fails.** Bad files are silently ignored now.
+5. **Dark mode for the popup and options.** They are light only.
+6. **Ask for site access on first Activate instead of at install.** `optional_host_permissions` plus `scripting.registerContentScripts` (Hotaru's badge pattern) removes the "read and change all your data on all websites" warning and speeds up store review. Watch out: users updating from 1.2.0 must keep working without a new prompt.
+7. **Click a label to copy its value.** Handy for finding a component in code. Watch out: labels are `pointer-events: none` today so they never get in the way.
+8. **Sync settings across devices.** Sets and custom CSS in `storage.sync`. Watch out: sync's size limits and a one-time move from local storage.
 
-1. **Chrome Web Store:** update the existing listing (keeps users and their settings, needs version > 1.2.0 and no new permissions), or publish a new one? This plan assumes an update.
-2. **Gecko id:** is `component-highlighter@kogakure` right? It can't change after the first AMO upload.
-3. **AMO listed or unlisted?** This plan assumes listed.
-4. **Svelte** for popup and options (like Hotaru), or plain TypeScript (no framework, fewer `web-ext lint` warnings)? This plan assumes Svelte.
-5. **License:** the old repo is MIT and public; this repo is private. Keep MIT? Make it public later? (AMO needs only the sources zip, not a public repo.)
-6. **Old repo:** archive it with a pointer here once 2.0.0 is out?
-7. **Which improvements** to do, and should any be part of the first release?
+## Decisions
+
+The owner decided on 2026-12-05:
+
+1. **Chrome Web Store:** 2.0.0 updates the existing listing. Storage keys and the legacy migration stay, and no new permission is added at parity.
+2. **Gecko id:** `component-highlighter@kogakure`.
+3. **UI:** Svelte 5 for the popup and the options page; plain TypeScript for the content script.
+4. **License:** MIT. The repo goes public later; until then AMO gets the sources zip.
+5. **Improvements:** all eight are wanted, after parity, in the Improvements milestone.
+
+Still open: AMO listed or unlisted (the plan assumes listed), and whether to archive the old repo with a pointer here after 2.0.0.
 
 ## Issues
 
-In order. "Blocked by" uses the exact titles below, separated by semicolons. Each issue leaves lint, typecheck, tests and both builds green. Milestones: **Port at parity**, **Firefox release**, **Improvements**.
+In order. "Blocked by" uses the exact titles below, separated by semicolons. Each issue leaves lint, typecheck, tests and both builds green. Milestones: **Port at parity**, **Firefox release**, **Improvements**. Linear IDs are in brackets.
 
-### 1. Set up the WXT project
+### 1. Set up the WXT project [SI-595]
 
 - Milestone: Port at parity
 - Blocked by: none
@@ -139,11 +143,11 @@ Done means: `pnpm lint`, `pnpm check`, `pnpm test` and `pnpm build` pass locally
 
 +++
 
-### 2. Manifest for Chrome and Firefox
+### 2. Manifest for Chrome and Firefox [SI-596]
 
 - Milestone: Port at parity
 - Blocked by: Set up the WXT project
-- Needs the owner: yes (confirm the gecko id)
+- Needs the owner: no
 
 Write the manifest both browsers get: name, description, icons, permissions, and the Firefox add-on id and privacy declaration. A test builds both and checks them.
 
@@ -156,11 +160,11 @@ Done means: `src/manifest.spec.ts` builds both browsers and passes, checking MV3
 - `options_ui` comes from the options entry point meta (`open_in_tab: true`).
 - Firefox: `browser_specific_settings.gecko = { id: 'component-highlighter@kogakure', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } }`.
 - Spec: copy Hotaru's `manifest.spec.ts` build harness (separate Node process, temp outDir). Assertions are the opposite of Hotaru's: host permissions present. Content script assertion is added in "Highlight elements on the page".
-- Version in `package.json`: `2.0.0` (above the store's 1.2.0), pending the owner's answer on the listing.
+- Version in `package.json`: `2.0.0` (above the store's 1.2.0; it updates the existing listing).
 
 +++
 
-### 3. Port the settings and selector logic with tests
+### 3. Port the settings and selector logic with tests [SI-597]
 
 - Milestone: Port at parity
 - Blocked by: Set up the WXT project
@@ -179,7 +183,7 @@ Done means: all old unit cases (selector, stats, import, migration, hex) pass in
 
 +++
 
-### 4. Background: migration, per-tab counts and toolbar badge
+### 4. Background: migration, per-tab counts and toolbar badge [SI-598]
 
 - Milestone: Port at parity
 - Blocked by: Manifest for Chrome and Firefox; Port the settings and selector logic with tests
@@ -200,7 +204,7 @@ Done means: unit tests with `fakeBrowser` cover install migration (fresh, flat k
 
 +++
 
-### 5. Highlight elements on the page
+### 5. Highlight elements on the page [SI-599]
 
 - Milestone: Port at parity
 - Blocked by: Manifest for Chrome and Firefox; Port the settings and selector logic with tests
@@ -223,7 +227,7 @@ Done means: with settings put into storage by hand, the Chrome and Firefox build
 
 +++
 
-### 6. Popup
+### 6. Popup [SI-600]
 
 - Milestone: Port at parity
 - Blocked by: Background: migration, per-tab counts and toolbar badge; Highlight elements on the page
@@ -244,7 +248,7 @@ Done means: every popup control from the inventory works in Chrome and Firefox, 
 
 +++
 
-### 7. Options page
+### 7. Options page [SI-601]
 
 - Milestone: Port at parity
 - Blocked by: Port the settings and selector logic with tests; Highlight elements on the page
@@ -265,7 +269,7 @@ Done means: every options control from the inventory works in Chrome and Firefox
 
 +++
 
-### 8. End-to-end tests in Chromium
+### 8. End-to-end tests in Chromium [SI-602]
 
 - Milestone: Port at parity
 - Blocked by: Popup; Options page
@@ -283,7 +287,7 @@ Done means: `pnpm test:e2e` runs the highlight, multiple-set and per-tab specs p
 
 +++
 
-### 9. Popup: say when the page can't be reached
+### 9. Popup: say when the page can't be reached [SI-603]
 
 - Milestone: Firefox release
 - Blocked by: Popup
@@ -302,7 +306,7 @@ Done means: on `about:addons` / `chrome://extensions` the popup shows a "can't r
 
 +++
 
-### 10. Firefox check and web-ext lint
+### 10. Firefox check and web-ext lint [SI-604]
 
 - Milestone: Firefox release
 - Blocked by: Popup; Options page; Popup: say when the page can't be reached
@@ -321,7 +325,7 @@ Done means: `web-ext lint` on `.output/firefox-mv3` reports no errors in CI, eac
 
 +++
 
-### 11. README, AGENTS.md and docs
+### 11. README, AGENTS.md and docs [SI-605]
 
 - Milestone: Firefox release
 - Blocked by: Firefox check and web-ext lint
@@ -338,7 +342,7 @@ Done means: README covers install from both stores, every feature, a permissions
 
 +++
 
-### 12. Release zips and AMO review notes
+### 12. Release zips and AMO review notes [SI-606]
 
 - Milestone: Firefox release
 - Blocked by: README, AGENTS.md and docs
@@ -357,7 +361,7 @@ Done means: from a clean checkout `pnpm zip` makes `component-highlighter-<versi
 
 +++
 
-### 13. Publish the update to the Chrome Web Store
+### 13. Publish the update to the Chrome Web Store [SI-607]
 
 - Milestone: Firefox release
 - Blocked by: Release zips and AMO review notes
@@ -375,11 +379,11 @@ Done means: version 2.0.0 is published on the existing listing, the description 
 
 +++
 
-### 14. Submit to Firefox Add-ons
+### 14. Submit to Firefox Add-ons [SI-608]
 
 - Milestone: Firefox release
 - Blocked by: Release zips and AMO review notes
-- Needs the owner: yes (AMO account, submission, gecko id final)
+- Needs the owner: yes (AMO account, submission)
 
 Submit the Firefox zip with the sources zip and reviewer notes to addons.mozilla.org.
 
@@ -388,18 +392,18 @@ Done means: the add-on is submitted (listed, desktop Firefox) with the sources z
 +++ Agent notes
 
 - Upload `…-firefox.zip`, answer "yes" to the sources question and upload `…-sources.zip`, paste the reviewer notes from PLAN.md (under 500 characters).
-- Categories: Web Development. License per the owner's answer. Privacy policy: none needed (`data_collection_permissions: none`).
+- Categories: Web Development. License: MIT. Privacy policy: none needed (`data_collection_permissions: none`).
 - Add the AMO link to README after approval.
 
 +++
 
-### 15. Live updates on dynamic pages (optional)
+### 15. Live updates on dynamic pages [SI-609]
 
 - Milestone: Improvements
 - Blocked by: Highlight elements on the page
-- Needs the owner: yes (decide whether to do it)
+- Needs the owner: no
 
-Optional. Keep highlights, labels and counts current when a page adds or removes elements, instead of waiting for the popup to open.
+Keep highlights, labels and counts current when a page adds or removes elements, instead of waiting for the popup to open.
 
 Done means: on a page that adds a matching element after load, it gets highlighted and counted within about half a second while highlighting is on, and an idle page causes no extra work.
 
@@ -411,13 +415,13 @@ Done means: on a page that adds a matching element after load, it gets highlight
 
 +++
 
-### 16. Keyboard shortcuts (optional)
+### 16. Keyboard shortcuts [SI-610]
 
 - Milestone: Improvements
 - Blocked by: Popup
-- Needs the owner: yes (decide, pick keys)
+- Needs the owner: no
 
-Optional. A shortcut that opens the popup and one that turns highlighting on and off without it.
+A shortcut that opens the popup and one that turns highlighting on and off without it.
 
 Done means: both shortcuts work in Chrome and Firefox and can be changed in the browsers' shortcut settings.
 
@@ -428,13 +432,13 @@ Done means: both shortcuts work in Chrome and Firefox and can be changed in the 
 
 +++
 
-### 17. Keep per-tab counts in session storage (optional)
+### 17. Keep per-tab counts in session storage [SI-611]
 
 - Milestone: Improvements
 - Blocked by: Background: migration, per-tab counts and toolbar badge; Popup
-- Needs the owner: yes (decide whether to do it)
+- Needs the owner: no
 
-Optional. Move the per-tab counts from local to session storage, so they don't stick to the wrong tab after a browser restart or pile up.
+Move the per-tab counts from local to session storage, so they don't stick to the wrong tab after a browser restart or pile up.
 
 Done means: counts live in `storage.session`, the old `setStats` key is removed on update, and popup and badge behave as before.
 
@@ -445,13 +449,13 @@ Done means: counts live in `storage.session`, the old `setStats` key is removed 
 
 +++
 
-### 18. Show an error when an import fails (optional)
+### 18. Show an error when an import fails [SI-612]
 
 - Milestone: Improvements
 - Blocked by: Options page
-- Needs the owner: yes (decide whether to do it)
+- Needs the owner: no
 
-Optional. Importing a file that isn't valid settings shows a short message instead of doing nothing.
+Importing a file that isn't valid settings shows a short message instead of doing nothing.
 
 Done means: importing invalid JSON or an empty settings file shows an error next to the Import button and changes nothing.
 
@@ -461,13 +465,13 @@ Done means: importing invalid JSON or an empty settings file shows an error next
 
 +++
 
-### 19. Dark mode for popup and options (optional)
+### 19. Dark mode for popup and options [SI-613]
 
 - Milestone: Improvements
 - Blocked by: Popup; Options page
-- Needs the owner: yes (decide, review the look)
+- Needs the owner: yes (review the look)
 
-Optional. The popup and the options page follow the system's dark mode.
+The popup and the options page follow the system's dark mode.
 
 Done means: both pages are readable in light and dark mode with the colors defined once as custom properties.
 
@@ -477,13 +481,13 @@ Done means: both pages are readable in light and dark mode with the colors defin
 
 +++
 
-### 20. Ask for site access on first Activate (optional)
+### 20. Ask for site access on first Activate [SI-614]
 
 - Milestone: Improvements
 - Blocked by: Popup: say when the page can't be reached
-- Needs the owner: yes (decide; affects store review and existing users)
+- Needs the owner: no
 
-Optional. Install without the "all websites" permission and ask for it the first time you press Activate. Install shows no warning and store reviews go faster.
+Install without the "all websites" permission and ask for it the first time you press Activate. Install shows no warning and store reviews go faster.
 
 Done means: a fresh install asks for no host permission, the first Activate asks for access to all sites, highlighting then works on every page, and users updating from 1.2.0 keep working without a new prompt.
 
@@ -494,13 +498,13 @@ Done means: a fresh install asks for no host permission, the first Activate asks
 
 +++
 
-### 21. Click a label to copy its value (optional)
+### 21. Click a label to copy its value [SI-615]
 
 - Milestone: Improvements
 - Blocked by: Highlight elements on the page
-- Needs the owner: yes (decide whether to do it)
+- Needs the owner: no
 
-Optional. Clicking an info label copies the attribute value, so you can search for the component in your code.
+Clicking an info label copies the attribute value, so you can search for the component in your code.
 
 Done means: clicking a label copies its value and briefly shows "Copied", and labels still don't block clicks on the page around them.
 
@@ -510,13 +514,13 @@ Done means: clicking a label copies its value and briefly shows "Copied", and la
 
 +++
 
-### 22. Sync settings across devices (optional)
+### 22. Sync settings across devices [SI-616]
 
 - Milestone: Improvements
 - Blocked by: Options page
-- Needs the owner: yes (decide whether to do it)
+- Needs the owner: no
 
-Optional. Keep sets and custom CSS in the browser's synced storage so they follow you to other computers.
+Keep sets and custom CSS in the browser's synced storage so they follow you to other computers.
 
 Done means: sets and custom CSS sync through `storage.sync` in Chrome and Firefox, existing local settings move over once, and a custom CSS too big for sync shows a message instead of failing silently.
 
