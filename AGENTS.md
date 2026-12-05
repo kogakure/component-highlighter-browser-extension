@@ -28,8 +28,8 @@ pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in
 
 | Path                               | What it does                                                                                                                                    |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, host permissions, Firefox `browser_specific_settings.gecko`.                                 |
-| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings on install, keeps each tab's counts, sets the toolbar badge. No state in memory; storage writes are serialized.         |
+| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, host permissions, `commands`, Firefox `browser_specific_settings.gecko`.                     |
+| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings, keeps each tab's counts, sets the badge, toggles `activated` on the shortcut. No state in memory; writes serialized.   |
 | `src/entrypoints/content/index.ts` | Content script on `http(s)://*/*`, all frames, `document_idle`. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`. |
 | `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                 |
 | `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                      |

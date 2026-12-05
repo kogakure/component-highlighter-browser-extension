@@ -39,6 +39,14 @@ export default defineConfig({
 		optional_host_permissions: ['http://*/*', 'https://*/*'],
 		// The e2e build starts with access, like an update from 1.2.0; never in a release build.
 		...(process.env.E2E ? { host_permissions: ['http://*/*', 'https://*/*'] } : {}),
+		// Both keys can be changed in chrome://extensions/shortcuts and Firefox's add-on shortcuts.
+		commands: {
+			_execute_action: { suggested_key: { default: 'Alt+Shift+C' } },
+			'toggle-highlighting': {
+				suggested_key: { default: 'Alt+Shift+K' },
+				description: 'Turn highlighting on or off'
+			}
+		},
 		...(browser === 'firefox'
 			? {
 					browser_specific_settings: {
