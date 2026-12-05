@@ -12,8 +12,28 @@ export default defineContentScript({
 	allFrames: true,
 	runAt: 'document_idle',
 	main() {
+		// Live updates (SI-609): while highlighting is on, page changes trigger a debounced refresh.
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const observer = new MutationObserver(() => {
+			clearTimeout(timer);
+			timer = setTimeout(() => void refresh(), 250);
+		});
+
 		async function refresh() {
-			const stats = render((await browser.storage.local.get([...RENDER_KEYS])) as RenderData);
+			const data = (await browser.storage.local.get([...RENDER_KEYS])) as RenderData;
+			// Not observing while rendering, so the overlay, labels and classes render adds don't loop.
+			observer.disconnect();
+			const stats = render(data);
+			const attrs = (data.sets ?? [])
+				.filter((set) => set.enabled)
+				.map((set) => set.dataAttribute || 'data-component');
+			if (data.activated && attrs.length) {
+				observer.observe(document.body, {
+					childList: true,
+					subtree: true,
+					attributeFilter: attrs
+				});
+			}
 			const message: StatsMessage = { type: 'CH_STATS', stats };
 			browser.runtime.sendMessage(message).catch(() => {
 				// The extension was reloaded under the page, or the background isn't listening yet.

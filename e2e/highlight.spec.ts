@@ -1,4 +1,4 @@
-import { expect, makeSet, seedStorage, test } from './fixtures.ts';
+import { expect, makeSet, readStorage, seedStorage, test } from './fixtures.ts';
 
 test.describe('Content script highlighting', () => {
 	test('no highlights when the extension is not activated', async ({ context, sw }) => {
@@ -64,5 +64,30 @@ test.describe('Content script highlighting', () => {
 
 		await seedStorage(sw, { activated: false });
 		await expect(page.locator('.highlighted-component')).toHaveCount(0);
+	});
+
+	test('highlights and counts an element the page adds later', async ({ context, sw }) => {
+		const set = makeSet();
+		await seedStorage(sw, { activated: true, sets: [set], showInfo: true, setStats: {} });
+
+		const page = await context.newPage();
+		await page.goto('/page.html');
+		await expect(page.locator('.highlighted-component')).toHaveCount(5);
+
+		await page.evaluate(() => {
+			const el = document.createElement('div');
+			el.setAttribute('data-component', 'Button');
+			el.id = 'btn-late';
+			document.body.append(el);
+		});
+		// About half a second, without the popup asking.
+		await expect(page.locator('#btn-late.highlighted-component')).toHaveCount(1, { timeout: 1000 });
+		await expect(page.locator('.info-layer')).toHaveCount(5);
+		await expect
+			.poll(async () => Object.values((await readStorage(sw)).setStats ?? {})[0]?.[set.id]?.count)
+			.toBe(6);
+
+		await page.evaluate(() => document.getElementById('btn-late')?.remove());
+		await expect(page.locator('.info-layer')).toHaveCount(4);
 	});
 });
