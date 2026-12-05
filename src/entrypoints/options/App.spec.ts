@@ -57,4 +57,37 @@ describe('options page', () => {
 		await open();
 		expect(button('Delete set').disabled).toBe(true);
 	});
+
+	describe('import', () => {
+		const importFile = (content: string) => {
+			const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+			Object.defineProperty(input, 'files', {
+				configurable: true,
+				value: [new File([content], 'settings.json')]
+			});
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		};
+		const error = () => document.querySelector('.import-error')?.textContent?.trim();
+
+		it.each([
+			['invalid JSON', '{nope'],
+			['an empty file', ''],
+			['a file without sets', '{"sets":[]}']
+		])('shows an error for %s and changes nothing', async (_, content) => {
+			await open();
+			importFile(content);
+			await vi.waitFor(() => expect(error()).toMatch(/isn't a valid settings file/));
+			expect(pills()).toEqual(['Cards']);
+			expect((await stored()).map((s) => s.name)).toEqual(['Cards']);
+		});
+
+		it('clears the error after a valid import', async () => {
+			await open();
+			importFile('{nope');
+			await vi.waitFor(() => expect(error()).not.toBe(''));
+			importFile(JSON.stringify({ sets: [makeSet({ name: 'Imported' })] }));
+			await vi.waitFor(() => expect(pills()).toEqual(['Imported']));
+			expect(error()).toBe('');
+		});
+	});
 });

@@ -36,7 +36,7 @@ Open them from the toolbar icon's menu (**Options**) or the browser's extensions
 - **Appearance** per set: five preset colors or any color (picker or hex), outline style (solid, dashed, dotted) and width (1 to 4 px), with a live preview. **Reset** restores the defaults.
 - **Target** per set: the data attribute, with the CSS selector it makes.
 - **Custom CSS** (for all sets): added to every page while highlighting is on. Matched elements have the class `.highlighted-component`, labels `.info-layer`.
-- **Backup:** export the settings as JSON and import them again, also files from 1.2.0.
+- **Backup:** export the settings as JSON and import them again, also files from 1.2.0. A file that isn't valid settings shows an error and changes nothing.
 - **Reset all to defaults.**
 
 ## Permissions

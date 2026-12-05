@@ -432,7 +432,13 @@ textarea::placeholder {
 .backup-row {
 	align-items: center;
 	display: flex;
+	flex-wrap: wrap;
 	gap: 8px;
+}
+
+.import-error {
+	color: light-dark(#dc2626, #f87171);
+	font-size: 12px;
 }
 
 /* ── Footer ─────────────────────────────────────────── */
