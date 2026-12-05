@@ -1,5 +1,6 @@
 /**
  * Highlights matching elements on every page and frame, and tells the background the counts.
+ * Not in the manifest: the background registers it on the sites the user allowed (SI-614).
  */
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
@@ -8,9 +9,7 @@ import { render, RENDER_KEYS, repositionLabels, type RenderData } from '../../li
 import type { Message, StatsMessage } from '../../lib/messages.ts';
 
 export default defineContentScript({
-	matches: ['http://*/*', 'https://*/*'],
-	allFrames: true,
-	runAt: 'document_idle',
+	registration: 'runtime',
 	main() {
 		// Live updates (SI-609): while highlighting is on, page changes trigger a debounced refresh.
 		let timer: ReturnType<typeof setTimeout> | undefined;
