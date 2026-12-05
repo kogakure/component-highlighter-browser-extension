@@ -21,6 +21,7 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
+		"@sveltejs/vite-plugin-svelte": "7.3.3",
 		"@types/node": "^26.6.11",
 		"@wxt-dev/module-svelte": "2.0.5",
 		"eslint": "^10.16.0",
