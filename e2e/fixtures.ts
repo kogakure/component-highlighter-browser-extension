@@ -1,12 +1,12 @@
 import { test as base, chromium, type Worker } from '@playwright/test';
 import path from 'node:path';
-import type { Settings } from '../src/lib/settings.ts';
+import type { Session, Settings } from '../src/lib/settings.ts';
 
 export { makeSet } from '../src/lib/settings.ts';
 
 const EXT_PATH = path.resolve(import.meta.dirname, '../.output/chrome-mv3');
 
-// The service worker's global; the specs only use storage.local.
+// The service worker's global; the specs only use storage.local and storage.session.
 declare const chrome: typeof import('wxt/browser').browser;
 
 export const test = base.extend<{ sw: Worker; extensionId: string }>({
@@ -46,4 +46,8 @@ export async function seedStorage(sw: Worker, data: Partial<Settings>) {
 
 export async function readStorage(sw: Worker) {
 	return sw.evaluate(() => chrome.storage.local.get(null)) as Promise<Partial<Settings>>;
+}
+
+export async function readSession(sw: Worker) {
+	return sw.evaluate(() => chrome.storage.session.get(null)) as Promise<Partial<Session>>;
 }

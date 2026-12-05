@@ -4,10 +4,11 @@
 	import { browser } from 'wxt/browser';
 	import { originsFor, unreachable, type Unreachable } from '../../lib/access';
 	import type { RefreshMessage } from '../../lib/messages';
-	import type { Mode, Set, Settings, TabStats } from '../../lib/settings';
+	import type { Mode, Session, Set, Settings, TabStats } from '../../lib/settings';
 	import { computeBadgeTotal } from '../../lib/stats';
 
 	const storage = browser.storage.local;
+	const session = browser.storage.session;
 	const MODES: { value: Mode; label: string }[] = [
 		{ value: 'all', label: 'All Components' },
 		{ value: 'selected', label: 'Selected Component' },
@@ -54,11 +55,13 @@
 			if (changes.sets) sets = (changes.sets.newValue as Set[] | undefined) ?? [];
 			if (changes.activated) activated = !!changes.activated.newValue;
 			if (changes.showInfo) showInfo = !!changes.showInfo.newValue;
+		};
+		const onSessionChanged = (changes: Record<string, { newValue?: unknown }>) => {
 			// Other tabs report all the time; only this tab's counts matter here.
 			const slice =
 				tabId == null
 					? undefined
-					: (changes.setStats?.newValue as Settings['setStats'] | undefined)?.[tabId];
+					: (changes.setStats?.newValue as Session['setStats'] | undefined)?.[tabId];
 			if (slice) tabStats = slice;
 		};
 
@@ -67,15 +70,13 @@
 			tabId = tab?.id;
 			tabUrl = tab?.url;
 			storage.onChanged.addListener(onChanged);
-			const data = (await storage.get([
-				'sets',
-				'setStats',
-				'activated',
-				'showInfo',
-				'lastActiveSetId'
-			])) as Partial<Settings>;
+			session.onChanged.addListener(onSessionChanged);
+			const [data, { setStats }] = (await Promise.all([
+				storage.get(['sets', 'activated', 'showInfo', 'lastActiveSetId']),
+				session.get('setStats')
+			])) as [Partial<Settings>, Partial<Session>];
 			sets = data.sets ?? [];
-			tabStats = (tabId != null && data.setStats?.[tabId]) || {};
+			tabStats = (tabId != null && setStats?.[tabId]) || {};
 			activated = data.activated ?? false;
 			showInfo = data.showInfo ?? false;
 			activeSetId = data.lastActiveSetId;
@@ -88,7 +89,10 @@
 			}
 		})();
 
-		return () => storage.onChanged.removeListener(onChanged);
+		return () => {
+			storage.onChanged.removeListener(onChanged);
+			session.onChanged.removeListener(onSessionChanged);
+		};
 	});
 </script>
 
