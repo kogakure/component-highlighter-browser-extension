@@ -4,7 +4,7 @@
 
 Component Highlighter outlines the elements on a page that carry a data attribute you choose (`data-component` by default), so you see which UI component is which. One codebase builds the Chrome and the Firefox extension, both Manifest V3, with [WXT](https://wxt.dev) and Svelte.
 
-It collects nothing: no account, no network requests, and your settings never leave the browser.
+It collects nothing: no account, no network requests, and your settings stay in your browser (the browser's own sync carries sets and custom CSS to your other computers, if you have it on).
 
 ## Install
 
@@ -49,15 +49,17 @@ Open them from the toolbar icon's menu (**Options**) or the browser's extensions
 - **Backup:** export the settings as JSON and import them again, also files from 1.2.0. A file that isn't valid settings shows an error and changes nothing.
 - **Reset all to defaults.**
 
+Sets and custom CSS sync to your other computers through the browser's sync (`storage.sync`), when you're signed in to the browser with sync on. Activate, info labels and the last set tab stay per browser. Sync allows 8 KB per item: a custom CSS (or a list of sets) bigger than that is saved in this browser only, and the options page says so.
+
 ## Permissions
 
-| Permission                                               | Why                                                                                                                      |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `storage`                                                | Keeps your settings (`storage.local`) and each tab's match counts until the browser closes (`storage.session`).          |
-| `scripting`                                              | Starts the content script on the sites you allowed, and in tabs that were already open when you allowed them.            |
-| Optional host permissions `http://*/*` and `https://*/*` | Asked for on the first **Activate**. The content script finds, counts and highlights the elements on the pages you open. |
+| Permission                                               | Why                                                                                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `storage`                                                | Keeps your settings (`storage.local`, sets and custom CSS in `storage.sync`) and each tab's match counts until the browser closes (`storage.session`). |
+| `scripting`                                              | Starts the content script on the sites you allowed, and in tabs that were already open when you allowed them.                                          |
+| Optional host permissions `http://*/*` and `https://*/*` | Asked for on the first **Activate**. The content script finds, counts and highlights the elements on the pages you open.                               |
 
-Installing asks for nothing beyond storage and scripting. The first **Activate** asks for "read and change your data on all websites". The extension only reads the data attribute you choose and adds classes and labels; it sends nothing anywhere. Updating from 1.2.0 keeps the access you already gave, so Chrome doesn't ask again. In Firefox it declares that it collects no data (`data_collection_permissions: none`).
+Installing asks for nothing beyond storage and scripting. The first **Activate** asks for "read and change your data on all websites". The extension only reads the data attribute you choose and adds classes and labels; it sends nothing anywhere itself. Updating from 1.2.0 keeps the access you already gave, so Chrome doesn't ask again. In Firefox it declares that it collects no data (`data_collection_permissions: none`).
 
 ## Develop
 
@@ -103,6 +105,7 @@ Run this in Firefox 140 or later before each release.
 9. Revoke the site access ("Manage extension" → Permissions, or the add-on's site menu) and open the popup: it says the page can't be reached. Press **Deactivate**, then **Activate**: Firefox asks again. Deny it and the popup offers **Allow access**.
 10. Check the popup and the options page in light and dark mode.
 11. Press `Alt+Shift+C`: the popup opens. Press `Alt+Shift+K` twice: highlighting turns off and on again in every tab. Change both keys under "Manage Extension Shortcuts" in the add-ons manager and try the new ones.
+12. With Firefox Sync on, change a set in the options page; it shows up in Firefox on another computer signed in to the same account (Firefox syncs add-on data about every 10 minutes, or on "Sync Now"). Paste more than 8 KB of custom CSS: the options page says it's saved in this browser only.
 
 ### Release
 

@@ -7,7 +7,7 @@ export { makeSet } from '../src/lib/settings.ts';
 // Built by `pnpm test:e2e` with E2E=1: it starts with access to every site (wxt.config.ts).
 const EXT_PATH = path.resolve(import.meta.dirname, '../.output/e2e/chrome-mv3');
 
-// The service worker's global; the specs only use storage.local and storage.session.
+// The service worker's global; the specs only use storage.local, storage.sync and storage.session.
 declare const chrome: typeof import('wxt/browser').browser;
 
 export const test = base.extend<{ sw: Worker; extensionId: string }>({
@@ -41,12 +41,21 @@ export const test = base.extend<{ sw: Worker; extensionId: string }>({
 
 export const expect = test.expect;
 
+// Sets and custom CSS go to sync storage, the rest to local, like the extension keeps them.
 export async function seedStorage(sw: Worker, data: Partial<Settings>) {
-	await sw.evaluate((d) => chrome.storage.local.set(d), data);
+	const { sets, customCSS, ...rest } = data;
+	const synced = { ...(sets && { sets }), ...(customCSS != null && { customCSS }) };
+	await sw.evaluate(
+		([l, s]) => Promise.all([chrome.storage.local.set(l), chrome.storage.sync.set(s)]),
+		[rest, synced] as const
+	);
 }
 
 export async function readStorage(sw: Worker) {
-	return sw.evaluate(() => chrome.storage.local.get(null)) as Promise<Partial<Settings>>;
+	return sw.evaluate(async () => ({
+		...(await chrome.storage.local.get(null)),
+		...(await chrome.storage.sync.get(null))
+	})) as Promise<Partial<Settings>>;
 }
 
 export async function readSession(sw: Worker) {

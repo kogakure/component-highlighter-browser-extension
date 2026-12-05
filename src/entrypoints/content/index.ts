@@ -7,6 +7,7 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import '../../assets/highlight.css';
 import { render, RENDER_KEYS, repositionLabels, type RenderData } from '../../lib/highlight.ts';
 import type { Message, StatsMessage } from '../../lib/messages.ts';
+import { loadSettings } from '../../lib/storage.ts';
 
 export default defineContentScript({
 	registration: 'runtime',
@@ -19,7 +20,7 @@ export default defineContentScript({
 		});
 
 		async function refresh() {
-			const data = (await browser.storage.local.get([...RENDER_KEYS])) as RenderData;
+			const data: RenderData = await loadSettings(RENDER_KEYS);
 			// Not observing while rendering, so the overlay, labels and classes render adds don't loop.
 			observer.disconnect();
 			const stats = render(data);
@@ -40,7 +41,8 @@ export default defineContentScript({
 		}
 
 		void refresh();
-		browser.storage.local.onChanged.addListener((changes) => {
+		// Local and sync; the counts in session storage aren't render keys.
+		browser.storage.onChanged.addListener((changes) => {
 			if (RENDER_KEYS.some((key) => key in changes)) void refresh();
 		});
 		// The popup asks on open, so elements added since the page loaded are counted.

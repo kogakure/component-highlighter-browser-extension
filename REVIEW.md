@@ -30,7 +30,7 @@ The output lands in `.output/`:
 
 ## Testing it
 
-There is no account and no server: the extension makes no network requests, and settings and counts stay in the browser.
+There is no account and no server: the extension makes no network requests, and settings and counts stay in the browser. Sets and custom CSS are in `storage.sync`, so Firefox Sync carries them to the user's other computers when it is on; the extension sends nothing itself.
 
 1. Load `.output/firefox-mv3/manifest.json` in `about:debugging#/runtime/this-firefox` ("Load Temporary Add-on…").
 2. Run `node e2e/server.ts` and open <http://localhost:5577/page.html>, a page with `data-component` attributes. The content script runs only on http(s) pages, so open it through the server, not as a file.
@@ -50,4 +50,4 @@ Build the zips from a clean checkout (`git status` shows nothing): the sources z
 
 Notes to reviewer for the AMO upload form (383 characters, the limit is 500):
 
-> Component Highlighter outlines page elements that carry a data attribute the user picks (default data-component), to see which UI component is which. No account, no network requests, no data leaves the browser. To test: open a page with data-component attributes (REVIEW.md has one), click the toolbar icon, press Activate. TypeScript/Svelte bundled by WXT; build steps in REVIEW.md.
+> Component Highlighter outlines page elements that carry a data attribute the user picks (default data-component), to see which UI component is which. No account, no network requests, no data leaves the browser except settings through the browser's own sync (storage.sync). To test: open a page with data-component attributes (REVIEW.md has one), click the toolbar icon, press Activate. TypeScript/Svelte bundled by WXT; build steps in REVIEW.md.

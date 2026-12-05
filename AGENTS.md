@@ -35,6 +35,7 @@ pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in
 | `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                                               |
 | `src/assets/highlight.css`         | The highlight and label styles: injected into pages, and used by the options preview.                                                                                    |
 | `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                                          |
+| `src/lib/storage.ts`               | `loadSettings` (local and sync, sync wins), `saveSynced` (sets and custom CSS to sync, too big for 8 KB to local), `fitsSync`.                                           |
 | `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                                                      |
 | `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                                                    |
 | `src/lib/highlight.ts`             | `render`: classes, labels in the overlay, custom CSS; returns the counts. `RENDER_KEYS`, `positionBadge`, `repositionLabels`.                                            |
@@ -43,10 +44,10 @@ pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in
 | `src/lib/access.ts`                | `HOSTS`; `syncContentScript` registers the content script on the allowed sites; `injectIntoOpenTabs`; `unreachable` (`restricted`, `no-access`, `reload`); `originsFor`. |
 | `src/lib/messages.ts`              | The runtime message types.                                                                                                                                               |
 | `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                                         |
-| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                                               |
+| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options, sync quota.                                                   |
 | `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                                           |
 
-## Storage schema (`browser.storage.local`)
+## Storage schema (`browser.storage.local` and `browser.storage.sync`)
 
 The keys and shapes are the same as 1.2.0, so an update keeps users' settings and export files stay compatible. Don't rename them.
 
@@ -57,6 +58,8 @@ The keys and shapes are the same as 1.2.0, so an update keeps users' settings an
 | `customCSS`       | string  | `""`              | Added to pages as `<style data-custom-css>` while activated. |
 | `sets`            | `Set[]` | one "Default" set | The configuration sets; every enabled one highlights.        |
 | `lastActiveSetId` | string  | unset             | The set tab the popup opened last.                           |
+
+`sets` and `customCSS` live in `storage.sync` (SI-616), the rest in `storage.local`. Read settings with `loadSettings` and write `sets`/`customCSS` with `saveSynced` (`src/lib/storage.ts`), never with `storage.local` directly. A value over sync's 8 KB per item is written to `storage.local` and removed from sync; reads merge both areas, sync first. Listen on `browser.storage.onChanged` (all areas) and ignore removals: a removal is a value moving between the two areas, and the other area gets the same value. `activated`, `showInfo` and `lastActiveSetId` are per browser and stay local.
 
 `browser.storage.session` holds `setStats`: `{ [tabId]: { [setId]: { count: number, list: string[] } } }`, each tab's match count and unique sorted values per set. It is removed when the tab closes, and the browser clears it on quit. Only the background and the popup read it; the content script sends its counts as `CH_STATS`. Versions before 2.0 kept `setStats` in `storage.local`; `onInstalled` removes it there.
 
@@ -77,7 +80,7 @@ A `Set` (`SET_DEFAULTS` in `src/lib/settings.ts`):
 
 Modes make these selectors (`buildSelector`): `all` → `[attr]`, `selected` → `[attr="value"]`, `custom` → `[attr*="text"]`.
 
-Migration: on `onInstalled`, storage without `sets` (a fresh install, or a version from before configuration sets, with flat keys: `OLD_KEYS`) is converted by `migrateLegacy` into one set, and the flat keys are removed. Storage that has `sets` is kept.
+Migration: on `onInstalled`, storage without `sets` (a fresh install, or a version from before configuration sets, with flat keys: `OLD_KEYS`) is converted by `migrateLegacy` into one set, and the flat keys are removed. Storage that has `sets` is kept. A fresh install writes these defaults to `storage.local` only, so they can't overwrite sets another browser synced; they move to sync on the first save. When sync already has `sets`, nothing is seeded. On `update`, local `sets` and `customCSS` move to sync with `saveSynced`, unless sync already has `sets` (sync wins).
 
 Export files are `{ sets, customCSS }`; `parseImport` also reads the old flat format and returns `null` for anything else.
 
