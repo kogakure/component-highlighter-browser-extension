@@ -31,6 +31,7 @@ beforeEach(async () => {
 		{ id: tabId } as Browser.tabs.Tab
 	] as never);
 	vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockResolvedValue(undefined);
+	vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(true as never);
 	await storage.set({
 		sets: [a, b],
 		activated: false,
@@ -143,5 +144,44 @@ describe('popup', () => {
 		});
 		flushSync();
 		expect($<HTMLSelectElement>('select').value).toBe('Card');
+	});
+
+	describe('when the content script does not answer', () => {
+		const onTab = (tab: Partial<Browser.tabs.Tab>) => {
+			vi.spyOn(fakeBrowser.tabs, 'query').mockResolvedValue([{ id: tabId, ...tab }] as never);
+			vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockRejectedValue(new Error('none'));
+		};
+		const notice = () => vi.waitFor(() => expect(document.querySelector('.notice')).not.toBeNull());
+
+		it("says it can't run on a browser page, instead of the counts", async () => {
+			onTab({ url: 'chrome://extensions/', status: 'complete' });
+			await open();
+			await notice();
+			expect($('.notice').textContent).toContain("can't run on this page");
+			expect(document.querySelector('.component-counter-amount')).toBeNull();
+			expect(document.querySelector('.set-tab-count')).toBeNull();
+			expect(document.querySelector('.notice button')).toBeNull();
+		});
+
+		it('asks for access to the site and reloads it when granted', async () => {
+			onTab({ status: 'complete' });
+			vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(false as never);
+			const request = vi.spyOn(fakeBrowser.permissions, 'request').mockResolvedValue(true as never);
+			const reload = vi.spyOn(fakeBrowser.tabs, 'reload').mockResolvedValue(undefined);
+			const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+			await open();
+			await notice();
+			$<HTMLButtonElement>('.notice button').click();
+			expect(request).toHaveBeenCalledWith({ origins: ['http://*/*', 'https://*/*'] });
+			await vi.waitFor(() => expect(close).toHaveBeenCalled());
+			expect(reload).toHaveBeenCalledWith(tabId);
+		});
+
+		it('asks to reload an allowed page that has no content script yet', async () => {
+			onTab({ url: 'https://example.com/', status: 'complete' });
+			await open();
+			await notice();
+			expect($('.notice').textContent).toContain('Reload the page');
+		});
 	});
 });

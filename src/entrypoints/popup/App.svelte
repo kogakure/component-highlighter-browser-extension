@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { browser } from 'wxt/browser';
+	import { originsFor, unreachable, type Unreachable } from '../../lib/access';
 	import type { RefreshMessage } from '../../lib/messages';
 	import type { Mode, Set, Settings, TabStats } from '../../lib/settings';
 	import { computeBadgeTotal } from '../../lib/stats';
@@ -15,6 +16,8 @@
 
 	let loaded = $state(false);
 	let tabId: number | undefined;
+	let tabUrl: string | undefined;
+	let blocked = $state<Unreachable>();
 	let sets = $state<Set[]>([]);
 	let tabStats = $state<TabStats>({});
 	let activated = $state(false);
@@ -29,6 +32,16 @@
 		Object.assign(activeSet, patch);
 		// Firefox can't clone Svelte's proxies into storage.
 		void storage.set({ sets: $state.snapshot(sets) });
+	}
+
+	function askForAccess() {
+		// Straight from the click: the browser only asks during a user gesture. Firefox may close the
+		// popup for the prompt; reopened, it lands on 'reload'.
+		void browser.permissions.request({ origins: originsFor(tabUrl) }).then(async (granted) => {
+			if (!granted) return;
+			if (tabId != null) await browser.tabs.reload(tabId);
+			window.close();
+		});
 	}
 
 	function selectSet(id: string) {
@@ -52,6 +65,7 @@
 		(async () => {
 			const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
 			tabId = tab?.id;
+			tabUrl = tab?.url;
 			storage.onChanged.addListener(onChanged);
 			const data = (await storage.get([
 				'sets',
@@ -70,7 +84,7 @@
 				// Recount in case the page changed since it loaded. No content script on browser pages.
 				browser.tabs
 					.sendMessage(tabId, { type: 'CH_REFRESH' } satisfies RefreshMessage)
-					.catch(() => {});
+					.catch(async () => (blocked = await unreachable(tab!)));
 			}
 		})();
 
@@ -81,10 +95,12 @@
 <section>
 	<header>
 		<span class="app-title">Component Highlighter</span>
-		<div class="counter-chip">
-			<span class="counter-label">on page</span>
-			<div class="component-counter-amount" aria-live="polite" aria-atomic="true">{total}</div>
-		</div>
+		{#if !blocked}
+			<div class="counter-chip">
+				<span class="counter-label">on page</span>
+				<div class="component-counter-amount" aria-live="polite" aria-atomic="true">{total}</div>
+			</div>
+		{/if}
 	</header>
 
 	<nav class="set-tabs" aria-label="Configuration sets">
@@ -98,10 +114,26 @@
 				onclick={() => selectSet(set.id)}
 			>
 				<span>{set.name}</span>
-				<span class="set-tab-count">{tabStats[set.id]?.count ?? 0}</span>
+				{#if !blocked}<span class="set-tab-count">{tabStats[set.id]?.count ?? 0}</span>{/if}
 			</button>
 		{/each}
 	</nav>
+
+	{#if blocked}
+		<div class="notice" role="status">
+			{#if blocked === 'restricted'}
+				<p>Component Highlighter can't run on this page.</p>
+			{:else if blocked === 'no-access'}
+				<p>Component Highlighter has no access to this site.</p>
+				<button type="button" class="button-primary" onclick={askForAccess}>Allow access</button>
+			{:else}
+				<p>
+					Reload the page to count its components. Some pages, like extension stores, never allow
+					extensions.
+				</p>
+			{/if}
+		</div>
+	{/if}
 
 	<!-- No <form>: Enter in the search field would submit it and reload the popup. -->
 	<div>
@@ -218,6 +250,25 @@
 		font-weight: 700;
 		letter-spacing: -0.03em;
 		line-height: 1;
+	}
+
+	/* Unreachable page */
+
+	.notice {
+		border-bottom: 1px solid var(--color-fill);
+		padding: 10px 14px;
+	}
+
+	.notice p {
+		margin: 0;
+	}
+
+	.notice button {
+		border-radius: 6px;
+		font-weight: 600;
+		height: 30px;
+		margin-top: 8px;
+		width: 100%;
 	}
 
 	/* Set tabs */
