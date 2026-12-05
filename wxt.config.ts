@@ -11,6 +11,22 @@ export default defineConfig({
 	imports: false,
 	// WXT builds Firefox as MV2 unless told.
 	manifestVersion: 3,
+	// `pnpm zip`: component-highlighter-<version>-{chrome,firefox,sources}.zip in .output/. The
+	// sources zip is for addons.mozilla.org: what a reviewer needs to rebuild the Firefox zip
+	// (REVIEW.md) and the fixture page to test it.
+	zip: {
+		name: 'component-highlighter',
+		// .npmrc and .nvmrc start with a dot; every other hidden path is excluded below.
+		dotSources: true,
+		includeSources: [
+			'{package.json,pnpm-lock.yaml,pnpm-workspace.yaml,.npmrc,.nvmrc}',
+			'{tsconfig.json,wxt.config.ts,README.md,REVIEW.md,LICENSE}',
+			'{public,src}/**',
+			'e2e/server.ts',
+			'e2e/fixtures/**'
+		],
+		excludeSources: ['.output/**', '.wxt/**', '**/.DS_Store', '**/.env*']
+	},
 	manifest: ({ browser }) => ({
 		name: 'Component Highlighter',
 		description: 'Highlights the elements on a page that carry a data attribute you choose.',
