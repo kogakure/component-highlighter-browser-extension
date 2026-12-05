@@ -1,0 +1,12 @@
+node_modules
+
+# Output
+.output
+.wxt
+
+# Env
+.env
+.env.*
+
+# OS
+.DS_Store

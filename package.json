@@ -1,0 +1,39 @@
+{
+	"name": "component-highlighter",
+	"version": "2.0.0",
+	"private": true,
+	"description": "Highlights the elements on a page that carry a data attribute you choose. One codebase for Chrome and Firefox.",
+	"license": "MIT",
+	"type": "module",
+	"packageManager": "pnpm@12.25.1",
+	"engines": {
+		"node": ">=26"
+	},
+	"scripts": {
+		"dev": "wxt",
+		"dev:firefox": "wxt -b firefox",
+		"build": "wxt build && wxt build -b firefox",
+		"zip": "wxt zip && wxt zip -b firefox",
+		"lint": "prettier --check . && eslint .",
+		"format": "prettier --write .",
+		"check": "wxt prepare && svelte-check --tsconfig ./tsconfig.json",
+		"test": "vitest --run"
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@types/node": "^26.6.11",
+		"@wxt-dev/module-svelte": "2.0.5",
+		"eslint": "^10.16.0",
+		"eslint-config-prettier": "^10.1.9",
+		"eslint-plugin-svelte": "^3.24.1",
+		"globals": "^17.15.0",
+		"prettier": "^3.10.2",
+		"prettier-plugin-svelte": "^4.2.0",
+		"svelte": "^5.60.2",
+		"svelte-check": "^4.7.9",
+		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.74.0",
+		"vitest": "^4.1.12",
+		"wxt": "0.21.5"
+	}
+}
