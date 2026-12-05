@@ -35,7 +35,8 @@ Change them in Chrome at `chrome://extensions/shortcuts`, in Firefox in the add-
   - **Selected Component:** one value from the list of values found on the page.
   - **Custom Component:** values that contain your text (`button` finds `PrimaryButton` and `button-group`).
 - **Show info labels** writes each element's attribute value above it (below it near the top of the window). SVG elements get no label.
-- When the extension can't reach the page, the popup says why: browser pages (`chrome://`, `about:`) and extension stores never allow it; with site access turned off, **Allow access** asks for it; a page that was open before you installed the extension needs a reload.
+- The first **Activate** asks for access to all websites; the extension installs without it. Once you allow it, highlighting starts in the open tabs too. The keyboard shortcut asks the same way, or opens the popup where the browser doesn't let it ask.
+- When the extension can't reach the page, the popup says why: browser pages (`chrome://`, `about:`) and extension stores never allow it; without site access, **Allow access** asks for this site; a page the extension couldn't start on needs a reload.
 
 ### Options
 
@@ -50,12 +51,13 @@ Open them from the toolbar icon's menu (**Options**) or the browser's extensions
 
 ## Permissions
 
-| Permission                                      | Why                                                                                           |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `storage`                                       | Keeps your settings and each tab's match counts in the browser (`storage.local`).             |
-| Host permissions `http://*/*` and `https://*/*` | Runs the content script that finds, counts and highlights the elements on the pages you open. |
+| Permission                                               | Why                                                                                                                      |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `storage`                                                | Keeps your settings and each tab's match counts in the browser (`storage.local`).                                        |
+| `scripting`                                              | Starts the content script on the sites you allowed, and in tabs that were already open when you allowed them.            |
+| Optional host permissions `http://*/*` and `https://*/*` | Asked for on the first **Activate**. The content script finds, counts and highlights the elements on the pages you open. |
 
-The browser shows the host permissions as "read and change your data on all websites". The extension only reads the data attribute you choose and adds classes and labels; it sends nothing anywhere. In Firefox it declares that it collects no data (`data_collection_permissions: none`).
+Installing asks for nothing beyond storage and scripting. The first **Activate** asks for "read and change your data on all websites". The extension only reads the data attribute you choose and adds classes and labels; it sends nothing anywhere. Updating from 1.2.0 keeps the access you already gave, so Chrome doesn't ask again. In Firefox it declares that it collects no data (`data_collection_permissions: none`).
 
 ## Develop
 
@@ -80,25 +82,25 @@ Load a build unpacked:
 pnpm lint       # Prettier and ESLint (pnpm format fixes the formatting)
 pnpm check      # svelte-check and TypeScript
 pnpm test       # Vitest: unit tests, and both builds' manifests
-pnpm test:e2e   # builds, then Playwright loads the Chrome build into Chromium
+pnpm test:e2e   # builds .output/e2e, then Playwright loads its Chrome build into Chromium
 pnpm lint:firefox  # builds for Firefox and runs web-ext lint on it
 ```
 
-The first `pnpm test:e2e` needs Chromium: `pnpm exec playwright install chromium`. The end-to-end tests use the fixture page `e2e/fixtures/page.html`. CI runs them on every pull request. Playwright can't load extensions in Firefox, so check the Firefox build by hand before each release (the Firefox checklist below).
+The first `pnpm test:e2e` needs Chromium: `pnpm exec playwright install chromium`. The end-to-end tests use the fixture page `e2e/fixtures/page.html`. CI runs them on every pull request. Playwright can't answer the browser's access prompt, so `pnpm test:e2e` builds with `E2E=1` into `.output/e2e`, a build that starts with access to all websites like an update from 1.2.0; the prompt itself is covered by unit tests and the checks below. Before each release, load `.output/chrome-mv3` in Chrome: installing asks for no site access, the first **Activate** asks for all websites, and an open page highlights without a reload. Playwright can't load extensions in Firefox, so check the Firefox build by hand before each release (the Firefox checklist below).
 
 ### Firefox checklist
 
 Run this in Firefox 140 or later before each release.
 
 1. Run `pnpm build`, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on…" and pick `.output/firefox-mv3/manifest.json`.
-2. Run `node e2e/server.ts`, open <http://localhost:5577/page.html> and switch the extension on in the popup. The elements get outlines and the toolbar badge shows the count.
+2. Run `node e2e/server.ts`, open <http://localhost:5577/page.html> and press **Activate** in the popup. Firefox asks for access to all websites; allow it. The elements get outlines without a reload and the toolbar badge shows the count.
 3. Try each mode (all, one selected component, custom search) and each outline style; the page updates at once.
 4. Turn labels on and off. Scroll the page: the labels stay on their elements.
 5. Add a second set with another attribute; both highlight, each in its own color, and the popup lists both.
 6. Add custom CSS in the options page; it applies on the page.
 7. Open two tabs with different counts; each tab's badge shows its own count, and closing a tab doesn't break the other.
 8. Export the settings in the options page, change something, import the file, and check that the old settings are back.
-9. Revoke the site access ("Manage extension" → Permissions, or the add-on's site menu) and open the popup: it says the page can't be reached.
+9. Revoke the site access ("Manage extension" → Permissions, or the add-on's site menu) and open the popup: it says the page can't be reached. Press **Deactivate**, then **Activate**: Firefox asks again. Deny it and the popup offers **Allow access**.
 10. Check the popup and the options page in light and dark mode.
 11. Press `Alt+Shift+C`: the popup opens. Press `Alt+Shift+K` twice: highlighting turns off and on again in every tab. Change both keys under "Manage Extension Shortcuts" in the add-ons manager and try the new ones.
 

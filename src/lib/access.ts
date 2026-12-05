@@ -9,8 +9,8 @@ export const HOSTS = ['http://*/*', 'https://*/*'];
 
 const SCRIPT = {
 	id: 'content',
-	js: ['content-scripts/content.js'],
-	css: ['content-scripts/content.css']
+	js: ['/content-scripts/content.js' as const],
+	css: ['/content-scripts/content.css']
 };
 
 /**

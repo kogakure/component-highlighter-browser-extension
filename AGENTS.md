@@ -11,7 +11,7 @@ pnpm lint       # prettier --check . && eslint .   (pnpm format fixes formatting
 pnpm check      # wxt prepare && svelte-check
 pnpm test       # Vitest; src/manifest.spec.ts also builds both browsers
 pnpm build      # .output/chrome-mv3 and .output/firefox-mv3
-pnpm test:e2e   # builds, then Playwright on the Chrome build (Chromium only)
+pnpm test:e2e   # E2E=1 build in .output/e2e (starts with site access), then Playwright (Chromium only)
 pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in REVIEW.md)
 ```
 
@@ -26,25 +26,25 @@ pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in
 
 ## Layout
 
-| Path                               | What it does                                                                                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, host permissions, `commands`, Firefox `browser_specific_settings.gecko`.                     |
-| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings, keeps each tab's counts, sets the badge, toggles `activated` on the shortcut. No state in memory; writes serialized.   |
-| `src/entrypoints/content/index.ts` | Content script on `http(s)://*/*`, all frames, `document_idle`. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`. |
-| `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                 |
-| `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                      |
-| `src/assets/highlight.css`         | The highlight and label styles: injected into pages, and used by the options preview.                                                           |
-| `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                 |
-| `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                             |
-| `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                           |
-| `src/lib/highlight.ts`             | `render`: classes, labels in the overlay, custom CSS; returns the counts. `RENDER_KEYS`, `positionBadge`, `repositionLabels`.                   |
-| `src/lib/stats.ts`                 | `computeBadgeTotal`: the sum of the enabled sets' counts.                                                                                       |
-| `src/lib/options.ts`               | Options helpers: `PRESET_COLORS`, `nextSet`, `normalizeSets`.                                                                                   |
-| `src/lib/access.ts`                | `unreachable`: why the content script didn't answer (`restricted`, `no-access`, `reload`); `originsFor`.                                        |
-| `src/lib/messages.ts`              | The runtime message types.                                                                                                                      |
-| `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                |
-| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                      |
-| `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                  |
+| Path                               | What it does                                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, optional host permissions, `commands`, Firefox `browser_specific_settings.gecko`.                                     |
+| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings, keeps each tab's counts, sets the badge, toggles `activated` on the shortcut. No state in memory; writes serialized.                            |
+| `src/entrypoints/content/index.ts` | Content script, registered at runtime on the allowed sites, all frames. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`.                  |
+| `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                                          |
+| `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                                               |
+| `src/assets/highlight.css`         | The highlight and label styles: injected into pages, and used by the options preview.                                                                                    |
+| `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                                          |
+| `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                                                      |
+| `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                                                    |
+| `src/lib/highlight.ts`             | `render`: classes, labels in the overlay, custom CSS; returns the counts. `RENDER_KEYS`, `positionBadge`, `repositionLabels`.                                            |
+| `src/lib/stats.ts`                 | `computeBadgeTotal`: the sum of the enabled sets' counts.                                                                                                                |
+| `src/lib/options.ts`               | Options helpers: `PRESET_COLORS`, `nextSet`, `normalizeSets`.                                                                                                            |
+| `src/lib/access.ts`                | `HOSTS`; `syncContentScript` registers the content script on the allowed sites; `injectIntoOpenTabs`; `unreachable` (`restricted`, `no-access`, `reload`); `originsFor`. |
+| `src/lib/messages.ts`              | The runtime message types.                                                                                                                                               |
+| `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                                         |
+| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                                               |
+| `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                                           |
 
 ## Storage schema (`browser.storage.local`)
 
@@ -79,6 +79,10 @@ Modes make these selectors (`buildSelector`): `all` → `[attr]`, `selected` →
 Migration: on `onInstalled`, storage without `sets` (a fresh install, or a version from before configuration sets, with flat keys: `OLD_KEYS`) is converted by `migrateLegacy` into one set, and the flat keys are removed. Storage that has `sets` is kept.
 
 Export files are `{ sets, customCSS }`; `parseImport` also reads the old flat format and returns `null` for anything else.
+
+## Site access
+
+Host access is optional (`optional_host_permissions`), so installing shows no warning. The popup's **Activate** and the toggle shortcut call `permissions.request` for `HOSTS` before any `await` (the browser only asks during a user gesture). The background re-registers the content script on install, on startup and on `permissions.onAdded`/`onRemoved` (`syncContentScript`), and on `onAdded` starts it in the open tabs. Chrome keeps the access that 1.2.0 users granted. Not checked by tests: the real prompts and the update from 1.2.0; check them by hand before a release.
 
 ## Messages
 

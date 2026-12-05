@@ -6,7 +6,7 @@
  */
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
-import { injectIntoOpenTabs, syncContentScript } from '../lib/access';
+import { HOSTS, injectIntoOpenTabs, syncContentScript } from '../lib/access';
 import type { Message } from '../lib/messages';
 import { migrateLegacy, type Settings } from '../lib/settings';
 import { computeBadgeTotal } from '../lib/stats';
@@ -71,9 +71,14 @@ export default defineBackground(() => {
 	// The content scripts re-render on the storage change and report counts, which sets the badge.
 	browser.commands.onCommand.addListener((command) => {
 		if (command !== 'toggle-highlighting') return;
+		// A shortcut counts as a user gesture only until the first await, so access is asked for at
+		// once, before knowing the direction (no prompt once allowed). Chrome refuses it here.
+		const allowed = browser.permissions.request({ origins: HOSTS }).catch(() => false);
 		return serial(async () => {
 			const { activated } = (await storage.get('activated')) as Partial<Settings>;
 			await storage.set({ activated: !activated });
+			// Turned on without access: the popup says so and offers it.
+			if (!activated && !(await allowed)) await browser.action.openPopup().catch(() => {});
 		});
 	});
 

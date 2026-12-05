@@ -80,8 +80,8 @@ describe('syncContentScript', () => {
 		expect(registered).toEqual([
 			{
 				id: 'content',
-				js: ['content-scripts/content.js'],
-				css: ['content-scripts/content.css'],
+				js: ['/content-scripts/content.js'],
+				css: ['/content-scripts/content.css'],
 				matches: ['http://*/*', 'https://*/*'],
 				allFrames: true,
 				runAt: 'document_idle',
@@ -121,11 +121,11 @@ describe('injectIntoOpenTabs', () => {
 		expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: ['http://*/*', 'https://*/*'] });
 		expect(inject).toHaveBeenCalledExactlyOnceWith({
 			target: { tabId: 2, allFrames: true },
-			files: ['content-scripts/content.js']
+			files: ['/content-scripts/content.js']
 		});
 		expect(fakeBrowser.scripting.insertCSS).toHaveBeenCalledExactlyOnceWith({
 			target: { tabId: 2, allFrames: true },
-			files: ['content-scripts/content.css']
+			files: ['/content-scripts/content.css']
 		});
 	});
 
