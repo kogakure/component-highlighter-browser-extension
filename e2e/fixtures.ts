@@ -1,0 +1,49 @@
+import { test as base, chromium, type Worker } from '@playwright/test';
+import path from 'node:path';
+import type { Settings } from '../src/lib/settings.ts';
+
+export { makeSet } from '../src/lib/settings.ts';
+
+const EXT_PATH = path.resolve(import.meta.dirname, '../.output/chrome-mv3');
+
+// The service worker's global; the specs only use storage.local.
+declare const chrome: typeof import('wxt/browser').browser;
+
+export const test = base.extend<{ sw: Worker; extensionId: string }>({
+	// A fresh persistent context with the extension per test.
+	context: async ({ baseURL }, use) => {
+		const context = await chromium.launchPersistentContext('', {
+			baseURL,
+			// Playwright's headless shell can't load extensions; Chromium's new headless can.
+			channel: 'chromium',
+			args: [`--disable-extensions-except=${EXT_PATH}`, `--load-extension=${EXT_PATH}`]
+		});
+		const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+		// onInstalled writes `sets` last; seeding before that would be overwritten.
+		await expect
+			.poll(() =>
+				sw.evaluate(async () => Array.isArray((await chrome.storage.local.get('sets')).sets))
+			)
+			.toBe(true);
+		await use(context);
+		await context.close();
+	},
+
+	sw: async ({ context }, use) => {
+		await use(context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker')));
+	},
+
+	extensionId: async ({ sw }, use) => {
+		await use(new URL(sw.url()).hostname);
+	}
+});
+
+export const expect = test.expect;
+
+export async function seedStorage(sw: Worker, data: Partial<Settings>) {
+	await sw.evaluate((d) => chrome.storage.local.set(d), data);
+}
+
+export async function readStorage(sw: Worker) {
+	return sw.evaluate(() => chrome.storage.local.get(null)) as Promise<Partial<Settings>>;
+}

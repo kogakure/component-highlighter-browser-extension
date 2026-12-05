@@ -17,10 +17,12 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"check": "wxt prepare && svelte-check --tsconfig ./tsconfig.json",
-		"test": "vitest --run"
+		"test": "vitest --run",
+		"test:e2e": "wxt build && playwright test"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
+		"@playwright/test": "^1.65.2",
 		"@sveltejs/vite-plugin-svelte": "7.3.3",
 		"@types/node": "^26.6.11",
 		"@wxt-dev/module-svelte": "2.0.5",
