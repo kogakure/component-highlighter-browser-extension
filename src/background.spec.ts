@@ -6,6 +6,8 @@ import type { StatsMessage } from './lib/messages';
 import { makeSet, OLD_KEYS, SET_DEFAULTS, type TabStats } from './lib/settings';
 
 const storage = fakeBrowser.storage.local;
+const session = fakeBrowser.storage.session;
+const counts = async () => (await session.get('setStats')).setStats;
 const install = () => fakeBrowser.runtime.onInstalled.trigger({ reason: 'install' } as never);
 const report = (tabId: number, stats: TabStats) =>
 	fakeBrowser.runtime.onMessage.trigger(
@@ -30,7 +32,12 @@ describe('install migration', () => {
 	it('writes the defaults on a fresh install', async () => {
 		await install();
 		const data = await storage.get(null);
-		expect(data).toMatchObject({ activated: false, showInfo: false, customCSS: '', setStats: {} });
+		expect(data).toEqual({
+			activated: false,
+			showInfo: false,
+			customCSS: '',
+			sets: [{ ...SET_DEFAULTS, id: expect.any(String) }]
+		});
 		expect(data.sets).toEqual([{ ...SET_DEFAULTS, id: expect.any(String) }]);
 	});
 
@@ -58,17 +65,13 @@ describe('install migration', () => {
 		for (const key of OLD_KEYS) expect(data).not.toHaveProperty(key);
 	});
 
-	it('keeps migrated settings and only adds setStats', async () => {
+	it('keeps migrated settings and removes the old local setStats', async () => {
 		const mine = makeSet({ name: 'Mine' });
 		const sets = [mine];
-		await storage.set({ sets, activated: true });
-		await install();
-		expect(await storage.get(null)).toEqual({ sets, activated: true, setStats: {} });
-
 		const setStats = { 7: { [mine.id]: { count: 1, list: ['A'] } } };
-		await storage.set({ setStats });
+		await storage.set({ sets, activated: true, setStats });
 		await install();
-		expect((await storage.get('setStats')).setStats).toEqual(setStats);
+		expect(await storage.get(null)).toEqual({ sets, activated: true });
 	});
 });
 
@@ -80,11 +83,12 @@ describe('per-tab counts and badge', () => {
 		[off.id]: { count: offCount, list: [] }
 	});
 
-	beforeEach(() => storage.set({ activated: true, sets: [set, off], setStats: {} }));
+	beforeEach(() => storage.set({ activated: true, sets: [set, off] }));
 
 	it("stores a tab's counts and shows the enabled sets' total", async () => {
 		await report(3, stats(5, 100));
-		expect((await storage.get('setStats')).setStats).toEqual({ 3: stats(5, 100) });
+		expect(await counts()).toEqual({ 3: stats(5, 100) });
+		expect(await storage.get('setStats')).toEqual({});
 		expect(await badge(3)).toBe('5');
 		expect(await fakeBrowser.action.getBadgeBackgroundColor({})).toEqual([59, 130, 246, 255]);
 	});
@@ -105,7 +109,7 @@ describe('per-tab counts and badge', () => {
 
 	it('keeps both tabs when they report at the same time', async () => {
 		await Promise.all([report(1, stats(1)), report(2, stats(2))]);
-		expect((await storage.get('setStats')).setStats).toEqual({ 1: stats(1), 2: stats(2) });
+		expect(await counts()).toEqual({ 1: stats(1), 2: stats(2) });
 	});
 
 	it('ignores messages without a tab and other message types', async () => {
@@ -119,13 +123,13 @@ describe('per-tab counts and badge', () => {
 			{ tab: { id: 1 } } as Browser.runtime.MessageSender,
 			() => {}
 		);
-		expect((await storage.get('setStats')).setStats).toEqual({});
+		expect(await counts()).toBeUndefined();
 	});
 
 	it("removes a closed tab's counts", async () => {
 		await Promise.all([report(1, stats(1)), report(2, stats(2))]);
 		await fakeBrowser.tabs.onRemoved.trigger(1, { windowId: 1, isWindowClosing: false });
-		expect((await storage.get('setStats')).setStats).toEqual({ 2: stats(2) });
+		expect(await counts()).toEqual({ 2: stats(2) });
 	});
 });
 

@@ -1,4 +1,4 @@
-import { expect, makeSet, readStorage, seedStorage, test } from './fixtures.ts';
+import { expect, makeSet, readSession, seedStorage, test } from './fixtures.ts';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
@@ -10,7 +10,7 @@ test.describe('Component search', () => {
 			extensionId
 		}) => {
 			const set = makeSet({ name: 'Components', mode: 'custom' });
-			await seedStorage(sw, { activated: true, sets: [set], showInfo: false, setStats: {} });
+			await seedStorage(sw, { activated: true, sets: [set], showInfo: false });
 
 			const page = await context.newPage();
 			await page.goto('/search.html');
@@ -30,7 +30,7 @@ test.describe('Component search', () => {
 				page.url()
 			);
 			await expect
-				.poll(async () => (await readStorage(sw)).setStats?.[tabId!]?.[set.id]?.count)
+				.poll(async () => (await readSession(sw)).setStats?.[tabId!]?.[set.id]?.count)
 				.toBe(3);
 			await expect
 				.poll(() => sw.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId!))

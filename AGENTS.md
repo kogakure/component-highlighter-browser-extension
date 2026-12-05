@@ -26,38 +26,39 @@ pnpm lint:firefox  # wxt build -b firefox && web-ext lint (warnings explained in
 
 ## Layout
 
-| Path                               | What it does                                                                                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, host permissions, `commands`, Firefox `browser_specific_settings.gecko`.                     |
-| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings, keeps each tab's counts, sets the badge, toggles `activated` on the shortcut. No state in memory; writes serialized.   |
-| `src/entrypoints/content/index.ts` | Content script on `http(s)://*/*`, all frames, `document_idle`. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`. |
-| `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                 |
-| `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                      |
-| `src/assets/highlight.css`         | The highlight and label styles: injected into pages, and used by the options preview.                                                           |
-| `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                 |
-| `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                             |
-| `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                           |
-| `src/lib/highlight.ts`             | `render`: classes, labels in the overlay, custom CSS; returns the counts. `RENDER_KEYS`, `positionBadge`, `repositionLabels`.                   |
-| `src/lib/stats.ts`                 | `computeBadgeTotal`: the sum of the enabled sets' counts.                                                                                       |
-| `src/lib/options.ts`               | Options helpers: `PRESET_COLORS`, `nextSet`, `normalizeSets`.                                                                                   |
-| `src/lib/access.ts`                | `unreachable`: why the content script didn't answer (`restricted`, `no-access`, `reload`); `originsFor`.                                        |
-| `src/lib/messages.ts`              | The runtime message types.                                                                                                                      |
-| `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                |
-| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                      |
-| `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                  |
+| Path                               | What it does                                                                                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wxt.config.ts`                    | The manifest for both browsers: name, permissions, host permissions, `commands`, Firefox `browser_specific_settings.gecko`.                                     |
+| `src/entrypoints/background.ts`    | Migrates 1.2.0 settings, keeps each tab's counts (session storage), sets the badge, toggles `activated` on the shortcut. No state in memory; writes serialized. |
+| `src/entrypoints/content/index.ts` | Content script on `http(s)://*/*`, all frames, `document_idle`. Renders on load and on storage changes, sends `CH_STATS`, answers `CH_REFRESH`.                 |
+| `src/entrypoints/popup/`           | Svelte popup: count, set tabs, mode, info labels, Activate, the "can't reach this page" notice.                                                                 |
+| `src/entrypoints/options/`         | Svelte options page (opens in a tab): sets, appearance, target, custom CSS, backup, reset.                                                                      |
+| `src/assets/highlight.css`         | The highlight and label styles: injected into pages, and used by the options preview.                                                                           |
+| `src/assets/components.css`        | Shared styles of the popup and the options page (`light-dark()` for dark mode).                                                                                 |
+| `src/lib/settings.ts`              | Storage types, `SET_DEFAULTS`, `OLD_KEYS`, `makeSet`, `migrateLegacy`, `parseImport`, `isValidHex`.                                                             |
+| `src/lib/selector.ts`              | `buildSelector` (escapes attribute and value), `getUniqueComponents`.                                                                                           |
+| `src/lib/highlight.ts`             | `render`: classes, labels in the overlay, custom CSS; returns the counts. `RENDER_KEYS`, `positionBadge`, `repositionLabels`.                                   |
+| `src/lib/stats.ts`                 | `computeBadgeTotal`: the sum of the enabled sets' counts.                                                                                                       |
+| `src/lib/options.ts`               | Options helpers: `PRESET_COLORS`, `nextSet`, `normalizeSets`.                                                                                                   |
+| `src/lib/access.ts`                | `unreachable`: why the content script didn't answer (`restricted`, `no-access`, `reload`); `originsFor`.                                                        |
+| `src/lib/messages.ts`              | The runtime message types.                                                                                                                                      |
+| `src/manifest.spec.ts`             | Builds both browsers and checks their manifests.                                                                                                                |
+| `e2e/`                             | Playwright: fixture page and server (port 5577), highlight, multiple sets, per-tab counts, popup, options.                                                      |
+| `public/icon/`                     | Toolbar and store icons (16, 32, 48, 96, 128).                                                                                                                  |
 
 ## Storage schema (`browser.storage.local`)
 
 The keys and shapes are the same as 1.2.0, so an update keeps users' settings and export files stay compatible. Don't rename them.
 
-| Key               | Type                                                          | Default           | Description                                                                           |
-| ----------------- | ------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------- |
-| `activated`       | boolean                                                       | `false`           | Highlighting on or off, for every tab.                                                |
-| `showInfo`        | boolean                                                       | `false`           | Show info labels.                                                                     |
-| `customCSS`       | string                                                        | `""`              | Added to pages as `<style data-custom-css>` while activated.                          |
-| `sets`            | `Set[]`                                                       | one "Default" set | The configuration sets; every enabled one highlights.                                 |
-| `setStats`        | `{ [tabId]: { [setId]: { count: number, list: string[] } } }` | `{}`              | Each tab's match count and unique sorted values per set. Removed when the tab closes. |
-| `lastActiveSetId` | string                                                        | unset             | The set tab the popup opened last.                                                    |
+| Key               | Type    | Default           | Description                                                  |
+| ----------------- | ------- | ----------------- | ------------------------------------------------------------ |
+| `activated`       | boolean | `false`           | Highlighting on or off, for every tab.                       |
+| `showInfo`        | boolean | `false`           | Show info labels.                                            |
+| `customCSS`       | string  | `""`              | Added to pages as `<style data-custom-css>` while activated. |
+| `sets`            | `Set[]` | one "Default" set | The configuration sets; every enabled one highlights.        |
+| `lastActiveSetId` | string  | unset             | The set tab the popup opened last.                           |
+
+`browser.storage.session` holds `setStats`: `{ [tabId]: { [setId]: { count: number, list: string[] } } }`, each tab's match count and unique sorted values per set. It is removed when the tab closes, and the browser clears it on quit. Only the background and the popup read it; the content script sends its counts as `CH_STATS`. Versions before 2.0 kept `setStats` in `storage.local`; `onInstalled` removes it there.
 
 A `Set` (`SET_DEFAULTS` in `src/lib/settings.ts`):
 
@@ -82,12 +83,12 @@ Export files are `{ sets, customCSS }`; `parseImport` also reads the old flat fo
 
 ## Messages
 
-| Message                                 | From → to                   | What happens                                                                                                |
-| --------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `{ type: 'CH_STATS', stats: TabStats }` | content script → background | Stores the counts under the sender's tab in `setStats` and sets that tab's badge (empty while deactivated). |
-| `{ type: 'CH_REFRESH' }`                | popup → content script      | Renders and counts again, so elements added since the page loaded are counted.                              |
+| Message                                 | From → to                   | What happens                                                                                                                  |
+| --------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `{ type: 'CH_STATS', stats: TabStats }` | content script → background | Stores the counts under the sender's tab in `setStats` (session storage) and sets that tab's badge (empty while deactivated). |
+| `{ type: 'CH_REFRESH' }`                | popup → content script      | Renders and counts again, so elements added since the page loaded are counted.                                                |
 
-Everything else goes through storage: the popup and the options page write settings, and the content script re-renders when one of `RENDER_KEYS` (`activated`, `customCSS`, `sets`, `showInfo`) changes. `setStats` is not a render key, or rendering would loop.
+Everything else goes through storage: the popup and the options page write settings, and the content script re-renders when one of `RENDER_KEYS` (`activated`, `customCSS`, `sets`, `showInfo`) changes. `setStats` lives in session storage, outside the render keys.
 
 ## Page contract
 

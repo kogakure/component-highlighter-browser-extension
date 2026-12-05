@@ -1,8 +1,8 @@
-import { expect, makeSet, readStorage, seedStorage, test } from './fixtures.ts';
+import { expect, makeSet, readSession, seedStorage, test } from './fixtures.ts';
 
 test.describe('Content script highlighting', () => {
 	test('no highlights when the extension is not activated', async ({ context, sw }) => {
-		await seedStorage(sw, { activated: false, sets: [makeSet()], showInfo: false, setStats: {} });
+		await seedStorage(sw, { activated: false, sets: [makeSet()], showInfo: false });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
@@ -12,7 +12,7 @@ test.describe('Content script highlighting', () => {
 	});
 
 	test('highlights matching elements when activated', async ({ context, sw }) => {
-		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: false, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: false });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
@@ -23,7 +23,7 @@ test.describe('Content script highlighting', () => {
 
 	test('applies the set’s custom properties to highlighted elements', async ({ context, sw }) => {
 		const set = makeSet({ highlightColor: '#ff0000', outlineStyle: 'dashed', outlineWidth: 3 });
-		await seedStorage(sw, { activated: true, sets: [set], showInfo: false, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [set], showInfo: false });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
@@ -35,7 +35,7 @@ test.describe('Content script highlighting', () => {
 	});
 
 	test('shows info labels when showInfo is on', async ({ context, sw }) => {
-		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: true, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: true });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
@@ -45,7 +45,7 @@ test.describe('Content script highlighting', () => {
 	});
 
 	test('SVG element is highlighted but gets no info label', async ({ context, sw }) => {
-		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: true, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: true });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
@@ -56,7 +56,7 @@ test.describe('Content script highlighting', () => {
 	});
 
 	test('removes highlights when deactivated', async ({ context, sw }) => {
-		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: false, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: false });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
@@ -68,7 +68,7 @@ test.describe('Content script highlighting', () => {
 
 	test('highlights and counts an element the page adds later', async ({ context, sw }) => {
 		const set = makeSet();
-		await seedStorage(sw, { activated: true, sets: [set], showInfo: true, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [set], showInfo: true });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
@@ -84,7 +84,7 @@ test.describe('Content script highlighting', () => {
 		await expect(page.locator('#btn-late.highlighted-component')).toHaveCount(1, { timeout: 1000 });
 		await expect(page.locator('.info-layer')).toHaveCount(5);
 		await expect
-			.poll(async () => Object.values((await readStorage(sw)).setStats ?? {})[0]?.[set.id]?.count)
+			.poll(async () => Object.values((await readSession(sw)).setStats ?? {})[0]?.[set.id]?.count)
 			.toBe(6);
 
 		await page.evaluate(() => document.getElementById('btn-late')?.remove());

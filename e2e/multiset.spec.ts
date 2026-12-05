@@ -4,7 +4,7 @@ test.describe('Multiple sets at once', () => {
 	test('two enabled sets highlight their own elements', async ({ context, sw }) => {
 		const setA = makeSet({ dataAttribute: 'data-component', highlightColor: '#ff0000' });
 		const setB = makeSet({ dataAttribute: 'data-widget', highlightColor: '#00ff00' });
-		await seedStorage(sw, { activated: true, sets: [setA, setB], showInfo: false, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [setA, setB], showInfo: false });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');
@@ -18,7 +18,7 @@ test.describe('Multiple sets at once', () => {
 	test('a disabled set is skipped', async ({ context, sw }) => {
 		const setA = makeSet({ dataAttribute: 'data-component' });
 		const setB = makeSet({ dataAttribute: 'data-widget', enabled: false });
-		await seedStorage(sw, { activated: true, sets: [setA, setB], showInfo: false, setStats: {} });
+		await seedStorage(sw, { activated: true, sets: [setA, setB], showInfo: false });
 
 		const page = await context.newPage();
 		await page.goto('/page.html');

@@ -50,10 +50,10 @@ Open them from the toolbar icon's menu (**Options**) or the browser's extensions
 
 ## Permissions
 
-| Permission                                      | Why                                                                                           |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `storage`                                       | Keeps your settings and each tab's match counts in the browser (`storage.local`).             |
-| Host permissions `http://*/*` and `https://*/*` | Runs the content script that finds, counts and highlights the elements on the pages you open. |
+| Permission                                      | Why                                                                                                             |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `storage`                                       | Keeps your settings (`storage.local`) and each tab's match counts until the browser closes (`storage.session`). |
+| Host permissions `http://*/*` and `https://*/*` | Runs the content script that finds, counts and highlights the elements on the pages you open.                   |
 
 The browser shows the host permissions as "read and change your data on all websites". The extension only reads the data attribute you choose and adds classes and labels; it sends nothing anywhere. In Firefox it declares that it collects no data (`data_collection_permissions: none`).
 

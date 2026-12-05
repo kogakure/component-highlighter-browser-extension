@@ -6,7 +6,7 @@ test('popup: Activate turns highlighting on for an open page', async ({
 	extensionId
 }) => {
 	const set = makeSet({ name: 'Components' });
-	await seedStorage(sw, { activated: false, sets: [set], showInfo: false, setStats: {} });
+	await seedStorage(sw, { activated: false, sets: [set], showInfo: false });
 
 	const page = await context.newPage();
 	await page.goto('/page.html');

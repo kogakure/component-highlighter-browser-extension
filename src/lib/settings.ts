@@ -26,8 +26,12 @@ export interface Settings {
 	showInfo: boolean;
 	customCSS: string;
 	sets: Set[];
-	setStats: Record<number, TabStats>;
 	lastActiveSetId?: string;
+}
+
+/** Everything in `storage.session`: each tab's counts, `{ [tabId]: TabStats }`. */
+export interface Session {
+	setStats: Record<number, TabStats>;
 }
 
 export const SET_DEFAULTS: Omit<Set, 'id'> = {
@@ -79,8 +83,7 @@ export function migrateLegacy(
 		activated: data.activated ?? false,
 		showInfo: data.showInfo ?? false,
 		customCSS: data.customCSS ?? '',
-		sets: [set],
-		setStats: {}
+		sets: [set]
 	};
 }
 
