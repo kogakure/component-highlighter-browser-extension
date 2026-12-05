@@ -115,7 +115,8 @@ The owner decided on 2026-12-05:
 4. **License:** MIT. The repo goes public later; until then AMO gets the sources zip.
 5. **Improvements:** all eight are wanted, after parity, in the Improvements milestone.
 
-Still open: AMO listed or unlisted (the plan assumes listed), and whether to archive the old repo with a pointer here after 2.0.0.
+6. **AMO:** listed (public), desktop Firefox.
+7. **Old repo:** once 2.0.0 is out, archive `kogakure/chrome-extension-component-highlighter` with a README pointer to this repo (step in issue 13).
 
 ## Issues
 
@@ -376,6 +377,7 @@ Done means: version 2.0.0 is published on the existing listing, the description 
 - Listing: https://chromewebstore.google.com/detail/component-highlighter/ekbddfmlknbbgegekjfkdkmeejdcelid
 - Before uploading: an unpacked build can't update the store install, so add an e2e test that seeds 1.2.0's storage (sets schema and the older flat keys), triggers `onInstalled` with `reason: 'update'`, and checks that settings survive.
 - Privacy tab: single purpose; `storage` = settings; host permissions = highlight elements on pages the user visits; no data collected; no remote code.
+- After 2.0.0 is live: in `kogakure/chrome-extension-component-highlighter`, replace the top of the README with a note that the extension moved here (link to this repo and both store listings; the repo is private until it goes public, so link the stores first), commit, then archive it (`gh repo archive kogakure/chrome-extension-component-highlighter`, with the owner's OK).
 
 +++
 
