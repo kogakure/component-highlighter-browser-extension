@@ -34,7 +34,7 @@ Change them in Chrome at `chrome://extensions/shortcuts`, in Firefox in the add-
   - **All Components:** every element with the attribute.
   - **Selected Component:** one value from the list of values found on the page.
   - **Custom Component:** values that contain your text (`button` finds `PrimaryButton` and `button-group`).
-- **Show info labels** writes each element's attribute value above it (below it near the top of the window). SVG elements get no label.
+- **Show info labels** writes each element's attribute value above it (below it near the top of the window). SVG elements get no label. Click a label to copy its value; it shows "Copied" for a second.
 - When the extension can't reach the page, the popup says why: browser pages (`chrome://`, `about:`) and extension stores never allow it; with site access turned off, **Allow access** asks for it; a page that was open before you installed the extension needs a reload.
 
 ### Options

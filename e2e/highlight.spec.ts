@@ -90,4 +90,28 @@ test.describe('Content script highlighting', () => {
 		await page.evaluate(() => document.getElementById('btn-late')?.remove());
 		await expect(page.locator('.info-layer')).toHaveCount(4);
 	});
+
+	test('clicking a label copies its value; the page around it still gets clicks', async ({
+		context,
+		sw
+	}) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		await seedStorage(sw, { activated: true, sets: [makeSet()], showInfo: true, setStats: {} });
+
+		const page = await context.newPage();
+		await page.goto('/page.html');
+		// By position: a text filter stops matching while the label says "Copied".
+		const label = page.locator('.info-layer').nth(2);
+		await expect(label).toHaveText('Card');
+		await label.click();
+		await expect(label).toHaveText('Copied');
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Card');
+		await expect(label).toHaveText('Card');
+
+		await page.evaluate(() => {
+			document.getElementById('btn-a')!.onclick = () => (document.title = 'clicked');
+		});
+		await page.locator('#btn-a').click();
+		await expect(page).toHaveTitle('clicked');
+	});
 });
