@@ -9,7 +9,7 @@ It collects nothing: no account, no network requests, and your settings stay in 
 ## Install
 
 - **Chrome, Edge, Brave, Arc, Opera:** [Chrome Web Store](https://chromewebstore.google.com/detail/component-highlighter/ekbddfmlknbbgegekjfkdkmeejdcelid)
-- **Firefox (140 or newer, desktop):** Firefox Add-ons, listed once 2.0.0 is reviewed. Until then, build it and load it as below.
+- **Firefox (140 or newer, desktop):** [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/component-highlighter/)
 
 Updating from 1.2.0 keeps your settings. Settings from versions before configuration sets become one set named "Default".
 
