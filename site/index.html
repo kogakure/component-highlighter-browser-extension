@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Component Highlighter: see which component is which</title>
+		<meta
+			name="description"
+			content="A browser extension for Chrome and Firefox that outlines and labels the elements on any page that carry a data attribute you choose. Free, open source, collects nothing."
+		/>
+		<meta name="color-scheme" content="light dark" />
+		<meta name="theme-color" content="#f6f5fb" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#0b1230" media="(prefers-color-scheme: dark)" />
+		<link rel="canonical" href="https://component-highlighter.imhoff.name/" />
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Component Highlighter" />
+		<meta property="og:title" content="Component Highlighter: see which component is which" />
+		<meta
+			property="og:description"
+			content="Outlines and labels the elements on any page that carry a data attribute you choose. For Chrome and Firefox. Collects nothing."
+		/>
+		<meta property="og:url" content="https://component-highlighter.imhoff.name/" />
+		<meta property="og:image" content="https://component-highlighter.imhoff.name/og.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta
+			property="og:image:alt"
+			content="Component Highlighter outlining the components of a page, with labels"
+		/>
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content="Component Highlighter: see which component is which" />
+		<meta
+			name="twitter:description"
+			content="Outlines and labels the elements on any page that carry a data attribute you choose. For Chrome and Firefox. Collects nothing."
+		/>
+		<meta name="twitter:image" content="https://component-highlighter.imhoff.name/og.png" />
+
+		<link rel="icon" href="favicon.ico" sizes="any" />
+		<link rel="icon" href="favicon.png" type="image/png" sizes="32x32" />
+		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+		<link
+			rel="preload"
+			href="fonts/schibsted-grotesk.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link rel="stylesheet" href="styles.css" />
+		<script defer src="main.js"></script>
+		<script
+			defer
+			src="https://umami.kogakure.cloud/script.js"
+			data-website-id="88ac5243-cfdd-496e-af1a-0c46e93d369a"
+			data-domains="component-highlighter.imhoff.name"
+		></script>
+	</head>
+	<body>
+		<a class="skip" href="#main">Skip to content</a>
+
+		<header class="site-header" data-component="SiteHeader">
+			<a class="brand" href="#top" aria-label="Component Highlighter, top of page">
+				<img src="icon-128.png" alt="" width="32" height="32" />
+				<span>Component Highlighter</span>
+			</a>
+			<nav class="site-nav" aria-label="Main">
+				<a href="#features">Features</a>
+				<a href="#privacy">Privacy</a>
+				<a href="#install">Install</a>
+				<a
+					href="https://github.com/kogakure/component-highlighter-browser-extension"
+					data-umami-event="github"
+					data-umami-event-position="header"
+					>GitHub</a
+				>
+			</nav>
+			<button class="page-toggle" type="button" aria-pressed="false" hidden>
+				<span class="page-toggle__track" aria-hidden="true"></span>
+				<span>Highlight this page</span>
+			</button>
+		</header>
+
+		<main id="main">
+			<section class="hero" id="top" data-component="Hero" aria-labelledby="hero-title">
+				<div class="hero__copy">
+					<h1 id="hero-title">See which component is which.</h1>
+					<p class="hero__lede">
+						Component Highlighter outlines every element that carries a data attribute you choose,
+						<code>data-component</code> by default, and labels it with its name. On any page, in
+						Chrome and Firefox.
+					</p>
+					<div class="cta-row">
+						<a
+							class="button button--primary"
+							href="https://chromewebstore.google.com/detail/component-highlighter/ekbddfmlknbbgegekjfkdkmeejdcelid"
+							data-testid="add-to-chrome"
+							data-umami-event="install-chrome"
+							data-umami-event-position="hero"
+							>Add to Chrome</a
+						>
+						<a
+							class="button button--secondary"
+							href="https://addons.mozilla.org/en-US/firefox/addon/component-highlighter/"
+							data-testid="add-to-firefox"
+							data-umami-event="install-firefox"
+							data-umami-event-position="hero"
+							>Add to Firefox</a
+						>
+					</div>
+					<p class="hero__note">Free and open source. Collects nothing.</p>
+				</div>
+
+				<figure class="demo" aria-labelledby="demo-caption">
+					<div class="browser" data-component="BrowserMock">
+						<div class="browser__bar" aria-hidden="true">
+							<span class="browser__dots"><i></i><i></i><i></i></span>
+							<span class="browser__url">shop.example/catalog</span>
+							<span class="browser__ext">
+								<img src="icon-128.png" alt="" width="16" height="16" />
+								<b>9</b>
+							</span>
+						</div>
+						<div class="app">
+							<div class="hl app__header" data-set="a" style="--i: 0">
+								<span class="app__logo"></span>
+								<span class="app__search hl" data-set="a" style="--i: 1">
+									<button class="tag" type="button" data-copy="SearchField">SearchField</button>
+								</span>
+								<span class="app__avatar hl" data-set="a" style="--i: 2">
+									<button class="tag" type="button" data-copy="Avatar">Avatar</button>
+								</span>
+								<button class="tag" type="button" data-copy="SiteHeader">SiteHeader</button>
+							</div>
+							<div class="app__grid">
+								<div class="hl app__card" data-set="a" style="--i: 3">
+									<button class="tag" type="button" data-copy="ProductCard">ProductCard</button>
+									<span class="app__img"></span>
+									<span class="app__line"></span>
+									<span class="app__line app__line--short"></span>
+									<span class="app__btn hl" data-set="b" style="--i: 6">
+										<button class="tag" type="button" data-copy="add-to-cart">add-to-cart</button>
+										Add to cart
+									</span>
+								</div>
+								<div class="hl app__card" data-set="a" style="--i: 4">
+									<button class="tag" type="button" data-copy="ProductCard">ProductCard</button>
+									<span class="app__img app__img--b"></span>
+									<span class="app__line"></span>
+									<span class="app__line app__line--short"></span>
+									<span class="app__btn hl" data-set="b" style="--i: 7">
+										<button class="tag" type="button" data-copy="add-to-cart">add-to-cart</button>
+										Add to cart
+									</span>
+								</div>
+								<div class="hl app__card" data-set="a" style="--i: 5">
+									<button class="tag" type="button" data-copy="ProductCard">ProductCard</button>
+									<span class="app__img app__img--c"></span>
+									<span class="app__line"></span>
+									<span class="app__line app__line--short"></span>
+									<span class="app__btn hl" data-set="b" style="--i: 8">
+										<button class="tag" type="button" data-copy="add-to-cart">add-to-cart</button>
+										Add to cart
+									</span>
+								</div>
+							</div>
+						</div>
+						<div class="popup" aria-hidden="true">
+							<div class="popup__head">
+								<span>Component Highlighter</span>
+								<span class="popup__count"><small>On page</small>9</span>
+							</div>
+							<div class="popup__tabs">
+								<span class="is-active">Components <b>6</b></span>
+								<span>Test IDs <b>3</b></span>
+							</div>
+							<div class="popup__modes">
+								<span class="is-on">All Components</span>
+								<span>Selected Component</span>
+								<span>Custom Component</span>
+							</div>
+						</div>
+					</div>
+					<figcaption id="demo-caption">
+						Two sets at once: <code>data-component</code> in blue, <code>data-testid</code> dashed
+						in red. Click a label to copy its value.
+					</figcaption>
+				</figure>
+			</section>
+
+			<section
+				class="features"
+				id="features"
+				data-component="FeatureList"
+				aria-labelledby="features-title"
+			>
+				<h2 id="features-title">Everything it does, nothing it doesn’t.</h2>
+
+				<div class="feature" data-component="Feature">
+					<h3>Sets with their own colours</h3>
+					<p>
+						Run several configuration sets at once, each with its own attribute, colour and outline:
+						<code>data-component</code> in blue and <code>data-testid</code> in red.
+					</p>
+					<div class="specimen specimen--swatches" aria-hidden="true">
+						<span style="--c: #3b82f6"></span><span style="--c: #22c55e"></span
+						><span style="--c: #f59e0b"></span><span style="--c: #ef4444"></span
+						><span style="--c: #a855f7"></span> <i class="outline outline--solid"></i
+						><i class="outline outline--dashed"></i><i class="outline outline--dotted"></i>
+					</div>
+				</div>
+
+				<div class="feature" data-component="Feature">
+					<h3>Three modes</h3>
+					<p>
+						Show every component, one component picked from the list of values on the page, or every
+						component whose name contains your text.
+					</p>
+					<dl class="specimen specimen--modes">
+						<div>
+							<dt>All</dt>
+							<dd><code>[data-component]</code></dd>
+						</div>
+						<div>
+							<dt>Selected</dt>
+							<dd><code>[data-component="Card"]</code></dd>
+						</div>
+						<div>
+							<dt>Custom</dt>
+							<dd><code>[data-component*="button"]</code></dd>
+						</div>
+					</dl>
+				</div>
+
+				<div class="feature" data-component="Feature">
+					<h3>Info labels, click to copy</h3>
+					<p>
+						Labels write each element’s value above it. Click one and the value is on your
+						clipboard, ready for a search in your codebase.
+					</p>
+					<div class="specimen">
+						<button class="tag tag--static" type="button" data-copy="PrimaryButton">
+							PrimaryButton
+						</button>
+					</div>
+				</div>
+
+				<div class="feature" data-component="Feature">
+					<h3>Live, also in frames</h3>
+					<p>
+						Elements a single-page app adds later are outlined and counted as they appear, inside
+						iframes too. The toolbar icon shows the count for each tab.
+					</p>
+					<div class="specimen" aria-hidden="true">
+						<span class="badge-icon"
+							><img src="icon-128.png" alt="" width="28" height="28" /><b>42</b></span
+						>
+					</div>
+				</div>
+
+				<div class="feature" data-component="Feature">
+					<h3>Keyboard shortcuts</h3>
+					<p>Open the popup, or turn highlighting on and off in every tab without it.</p>
+					<dl class="specimen specimen--keys">
+						<div>
+							<dt><kbd>Alt</kbd><kbd>Shift</kbd><kbd>C</kbd></dt>
+							<dd>Open the popup</dd>
+						</div>
+						<div>
+							<dt><kbd>Alt</kbd><kbd>Shift</kbd><kbd>K</kbd></dt>
+							<dd>Highlighting on or off</dd>
+						</div>
+					</dl>
+				</div>
+
+				<div class="feature" data-component="Feature">
+					<h3>Settings that follow you</h3>
+					<p>
+						Sets and custom CSS sync to your other computers through your browser’s own sync. Export
+						them as JSON and import them again, also files from version 1.2.
+					</p>
+					<div class="specimen specimen--file" aria-hidden="true">
+						<code>{ "sets": […], "customCSS": "…" }</code>
+					</div>
+				</div>
+
+				<div class="feature" data-component="Feature">
+					<h3>Custom CSS</h3>
+					<p>
+						Restyle the outlines and labels on every page while highlighting is on. Matched elements
+						have the class <code>.highlighted-component</code>, labels <code>.info-layer</code>.
+					</p>
+					<pre class="specimen specimen--code"><code>.highlighted-component {
+  --ch-outline-width: 3px;
+}</code></pre>
+				</div>
+			</section>
+
+			<section class="shots" data-component="Screenshots" aria-labelledby="shots-title">
+				<h2 id="shots-title">The popup and the options page</h2>
+				<p>
+					One tab per set with its count, the mode, and the labels switch in the popup. Colours,
+					outline style and width, the attribute and your CSS in the options page. Both follow your
+					system’s light or dark mode.
+				</p>
+				<div class="shots__grid">
+					<figure>
+						<picture>
+							<source srcset="img/02-popup-dark.webp" media="(prefers-color-scheme: dark)" />
+							<img
+								src="img/01-popup-light.webp"
+								alt="The popup over a page with highlighted components: 7 on the page, two set tabs, Components with 5 and Widgets with 2, the mode set to All Components, and info labels on."
+								width="1280"
+								height="800"
+								loading="lazy"
+								decoding="async"
+							/>
+						</picture>
+						<figcaption>The popup</figcaption>
+					</figure>
+					<figure>
+						<picture>
+							<source srcset="img/05-options-dark.webp" media="(prefers-color-scheme: dark)" />
+							<img
+								src="img/04-options-light.webp"
+								alt="The options page: configuration sets, highlight colour presets, outline style and width, a live preview, and the data attribute name."
+								width="1280"
+								height="800"
+								loading="lazy"
+								decoding="async"
+							/>
+						</picture>
+						<figcaption>The options page</figcaption>
+					</figure>
+				</div>
+			</section>
+
+			<section
+				class="privacy"
+				id="privacy"
+				data-component="Privacy"
+				aria-labelledby="privacy-title"
+			>
+				<h2 id="privacy-title">It collects nothing.</h2>
+				<ul>
+					<li>No account, and no network requests of its own.</li>
+					<li>
+						It asks for site access on your first Activate, not at install, and only reads the
+						attribute you chose.
+					</li>
+					<li>Your settings stay in your browser. Only the browser’s own sync carries them.</li>
+				</ul>
+			</section>
+
+			<section
+				class="install"
+				id="install"
+				data-component="Install"
+				aria-labelledby="install-title"
+			>
+				<h2 id="install-title">Install</h2>
+				<div class="install__options">
+					<a
+						class="store"
+						href="https://chromewebstore.google.com/detail/component-highlighter/ekbddfmlknbbgegekjfkdkmeejdcelid"
+						data-umami-event="install-chrome"
+						data-umami-event-position="install"
+					>
+						<span class="store__name">Chrome Web Store</span>
+						<span class="store__meta">Chrome, Edge, Brave, Arc, Opera</span>
+					</a>
+					<a
+						class="store"
+						href="https://addons.mozilla.org/en-US/firefox/addon/component-highlighter/"
+						data-umami-event="install-firefox"
+						data-umami-event-position="install"
+					>
+						<span class="store__name">Firefox Add-ons</span>
+						<span class="store__meta">Firefox 140 or newer, desktop</span>
+					</a>
+					<a
+						class="store store--quiet"
+						href="https://github.com/kogakure/component-highlighter-browser-extension"
+						data-umami-event="github"
+						data-umami-event-position="install"
+					>
+						<span class="store__name">Source on GitHub</span>
+						<span class="store__meta">MIT licence, issues and releases</span>
+					</a>
+				</div>
+				<p class="install__hint">
+					Installed it? Press <kbd>Alt</kbd><kbd>Shift</kbd><kbd>K</kbd> here. This page is built
+					from components, too.
+				</p>
+			</section>
+		</main>
+
+		<footer class="site-footer" data-component="SiteFooter">
+			<p>
+				Made by
+				<a
+					href="https://www.stefanimhoff.de"
+					data-umami-event="author"
+					data-umami-event-position="footer"
+					>Stefan Imhoff</a
+				>. Released under the
+				<a
+					href="https://github.com/kogakure/component-highlighter-browser-extension/blob/master/LICENSE"
+					>MIT licence</a
+				>.
+			</p>
+			<a
+				href="https://github.com/kogakure/component-highlighter-browser-extension"
+				data-umami-event="github"
+				data-umami-event-position="footer"
+				>GitHub</a
+			>
+		</footer>
+		<div class="toast" role="status" aria-live="polite"></div>
+	</body>
+</html>
