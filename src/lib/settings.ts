@@ -29,9 +29,13 @@ export interface Settings {
 	lastActiveSetId?: string;
 }
 
-/** Everything in `storage.session`: each tab's counts, `{ [tabId]: TabStats }`. */
+/**
+ * Everything in `storage.session`: each tab's counts, `{ [tabId]: TabStats }`, the sum of its
+ * frames' counts, `{ [tabId]: { [frameId]: TabStats } }`.
+ */
 export interface Session {
 	setStats: Record<number, TabStats>;
+	frameStats: Record<number, Record<number, TabStats>>;
 }
 
 export const SET_DEFAULTS: Omit<Set, 'id'> = {
