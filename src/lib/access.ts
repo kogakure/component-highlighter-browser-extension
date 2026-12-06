@@ -64,21 +64,27 @@ export async function syncContentScript(): Promise<string[]> {
 
 /**
  * Starts the content script in the open tabs of newly allowed sites; registered scripts only run
- * on pages loaded afterwards. Tabs where it already answers are left alone.
+ * on pages loaded afterwards. Tabs where it already answers are left alone, and so are tabs still
+ * loading: the registered script runs there, and injecting would wait until they finish.
  */
 export async function injectIntoOpenTabs(origins?: string[]): Promise<void> {
 	const url = sites(origins);
 	if (!url.length) return;
-	for (const { id } of await browser.tabs.query({ url })) {
-		if (id == null) continue;
-		const target = { tabId: id, allFrames: true };
-		await browser.tabs.sendMessage(id, { type: 'CH_REFRESH' } satisfies RefreshMessage).catch(() =>
-			Promise.all([
-				browser.scripting.insertCSS({ target, files: SCRIPT.css }),
-				browser.scripting.executeScript({ target, files: SCRIPT.js })
-			]).catch(() => {
-				// Pages that never allow extensions, like the stores.
-			})
-		);
-	}
+	const tabs = await browser.tabs.query({ url, status: 'complete' });
+	await Promise.all(
+		tabs.map(({ id }) => {
+			if (id == null) return;
+			const target = { tabId: id, allFrames: true };
+			return browser.tabs
+				.sendMessage(id, { type: 'CH_REFRESH' } satisfies RefreshMessage)
+				.catch(() =>
+					Promise.all([
+						browser.scripting.insertCSS({ target, files: SCRIPT.css }),
+						browser.scripting.executeScript({ target, files: SCRIPT.js })
+					]).catch(() => {
+						// Pages that never allow extensions, like the stores.
+					})
+				);
+		})
+	);
 }

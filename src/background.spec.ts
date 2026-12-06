@@ -12,10 +12,10 @@ const sync = fakeBrowser.storage.sync;
 const counts = async () => (await session.get('setStats')).setStats;
 const install = () => fakeBrowser.runtime.onInstalled.trigger({ reason: 'install' } as never);
 const update = () => fakeBrowser.runtime.onInstalled.trigger({ reason: 'update' } as never);
-const report = (tabId: number, stats: TabStats) =>
+const report = (tabId: number, stats: TabStats, frameId = 0, fresh = false) =>
 	fakeBrowser.runtime.onMessage.trigger(
-		{ type: 'CH_STATS', stats } satisfies StatsMessage,
-		{ tab: { id: tabId } } as Browser.runtime.MessageSender,
+		{ type: 'CH_STATS', stats, fresh } satisfies StatsMessage,
+		{ tab: { id: tabId }, frameId } as Browser.runtime.MessageSender,
 		() => {}
 	);
 const badge = (tabId: number) => fakeBrowser.action.getBadgeText({ tabId });
@@ -185,10 +185,29 @@ describe('per-tab counts and badge', () => {
 		expect(await counts()).toBeUndefined();
 	});
 
+	it("adds up the tab's frames, each replacing only its own counts", async () => {
+		await report(3, stats(2));
+		await report(3, stats(0), 7);
+		await report(3, stats(1), 7);
+		expect(await counts()).toEqual({ 3: stats(3) });
+		expect(await badge(3)).toBe('3');
+	});
+
+	it("drops the old page's frames when the top frame of a new page reports", async () => {
+		const refresh = vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockResolvedValue(undefined);
+		await report(3, stats(2), 7);
+		await report(3, stats(1), 0, true);
+		expect(await counts()).toEqual({ 3: stats(1) });
+		// Frames of the new page that reported before the top frame count again.
+		expect(refresh).toHaveBeenCalledWith(3, { type: 'CH_REFRESH' });
+	});
+
 	it("removes a closed tab's counts", async () => {
 		await Promise.all([report(1, stats(1)), report(2, stats(2))]);
 		await fakeBrowser.tabs.onRemoved.trigger(1, { windowId: 1, isWindowClosing: false });
 		expect(await counts()).toEqual({ 2: stats(2) });
+		const { frameStats } = (await session.get('frameStats')) as { frameStats: object };
+		expect(Object.keys(frameStats)).toEqual(['2']);
 	});
 });
 
@@ -219,7 +238,22 @@ describe('site access', () => {
 		granted = ['http://*/*', 'https://*/*'];
 		await onAdded({ origins: granted });
 		expect(registered).toEqual([granted]);
-		expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: granted });
+		expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: granted, status: 'complete' });
+	});
+
+	it('handles counts while starting the script in open tabs is pending', async () => {
+		await storage.set({ activated: true, sets: [makeSet()] });
+		vi.mocked(fakeBrowser.tabs.query).mockResolvedValue([{ id: 5 }] as never);
+		vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+		vi.spyOn(fakeBrowser.scripting, 'insertCSS').mockResolvedValue(undefined);
+		// An injection that never finishes, like one into a page that doesn't load.
+		vi.spyOn(fakeBrowser.scripting, 'executeScript').mockReturnValue(
+			new Promise(() => {}) as never
+		);
+		void onAdded({ origins: ['http://*/*', 'https://*/*'] });
+		await report(3, {});
+		expect(await counts()).toEqual({ 3: {} });
+		expect(fakeBrowser.scripting.executeScript).toHaveBeenCalled();
 	});
 });
 

@@ -19,6 +19,7 @@ export default defineContentScript({
 			timer = setTimeout(() => void refresh(), 250);
 		});
 
+		let fresh = true;
 		async function refresh() {
 			const data: RenderData = await loadSettings(RENDER_KEYS);
 			// Not observing while rendering, so the overlay, labels and classes render adds don't loop.
@@ -34,7 +35,8 @@ export default defineContentScript({
 					attributeFilter: attrs
 				});
 			}
-			const message: StatsMessage = { type: 'CH_STATS', stats };
+			const message: StatsMessage = { type: 'CH_STATS', stats, fresh };
+			fresh = false;
 			browser.runtime.sendMessage(message).catch(() => {
 				// The extension was reloaded under the page, or the background isn't listening yet.
 			});

@@ -7,9 +7,9 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { HOSTS, injectIntoOpenTabs, syncContentScript } from '../lib/access';
-import type { Message } from '../lib/messages';
+import type { Message, RefreshMessage } from '../lib/messages';
 import { migrateLegacy, type Session, type Settings } from '../lib/settings';
-import { computeBadgeTotal } from '../lib/stats';
+import { computeBadgeTotal, mergeFrames } from '../lib/stats';
 import { loadSettings, saveSynced, SYNC_KEYS } from '../lib/storage';
 
 export default defineBackground(() => {
@@ -28,11 +28,9 @@ export default defineBackground(() => {
 	browser.runtime.onInstalled.addListener(sync);
 	browser.runtime.onStartup.addListener(sync);
 	browser.permissions.onRemoved.addListener(sync);
+	// Injecting runs outside the queue: it can take a while, and counts shouldn't wait for it.
 	browser.permissions.onAdded.addListener(({ origins }) =>
-		serial(async () => {
-			await syncContentScript();
-			await injectIntoOpenTabs(origins);
-		})
+		Promise.all([sync(), injectIntoOpenTabs(origins).catch((e: unknown) => console.error(e))])
 	);
 
 	browser.runtime.onInstalled.addListener(({ reason }) =>
@@ -59,16 +57,38 @@ export default defineBackground(() => {
 	browser.runtime.onMessage.addListener((message: Message, sender) => {
 		const tabId = sender.tab?.id;
 		if (message?.type !== 'CH_STATS' || tabId == null) return;
+		const frameId = sender.frameId ?? 0;
 		return serial(async () => {
 			const { activated, sets } = await loadSettings(['activated', 'sets']);
-			const { setStats } = (await session.get('setStats')) as Partial<Session>;
-			await session.set({ setStats: { ...setStats, [tabId]: message.stats } });
+			const { setStats, frameStats } = (await session.get([
+				'setStats',
+				'frameStats'
+			])) as Partial<Session>;
+			// The content script runs in every frame, and each reports only its own matches.
+			// shortcut: an iframe removed from the page keeps its counts until the next page load;
+			// clear it on `pagehide` if that ever shows.
+			let frames = { ...frameStats?.[tabId], [frameId]: message.stats };
+			if (frameId === 0 && message.fresh) {
+				// A new page: the frames of the old one are gone. Frames of this page that reported
+				// before the top frame are asked again.
+				if (Object.keys(frames).length > 1) {
+					browser.tabs
+						.sendMessage(tabId, { type: 'CH_REFRESH' } satisfies RefreshMessage)
+						.catch(() => {});
+				}
+				frames = { 0: message.stats };
+			}
+			const tabStats = mergeFrames(frames);
+			await session.set({
+				setStats: { ...setStats, [tabId]: tabStats },
+				frameStats: { ...frameStats, [tabId]: frames }
+			});
 
 			if (!activated) {
 				await browser.action.setBadgeText({ text: '', tabId });
 				return;
 			}
-			const total = computeBadgeTotal(sets ?? [], message.stats);
+			const total = computeBadgeTotal(sets ?? [], tabStats);
 			await browser.action.setBadgeBackgroundColor({ color: '#3b82f6' });
 			await browser.action.setBadgeTextColor({ color: '#ffffff' });
 			await browser.action.setBadgeText({ text: total < 1000 ? String(total) : '999+', tabId });
@@ -95,10 +115,14 @@ export default defineBackground(() => {
 
 	browser.tabs.onRemoved.addListener((tabId) =>
 		serial(async () => {
-			const { setStats } = (await session.get('setStats')) as Partial<Session>;
+			const { setStats, frameStats } = (await session.get([
+				'setStats',
+				'frameStats'
+			])) as Partial<Session>;
 			if (!setStats || !(tabId in setStats)) return;
 			delete setStats[tabId];
-			await session.set({ setStats });
+			delete frameStats?.[tabId];
+			await session.set({ setStats, frameStats: frameStats ?? {} });
 		})
 	);
 });

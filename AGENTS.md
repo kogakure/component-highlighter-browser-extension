@@ -61,7 +61,7 @@ The keys and shapes are the same as 1.2.0, so an update keeps users' settings an
 
 `sets` and `customCSS` live in `storage.sync` (SI-616), the rest in `storage.local`. Read settings with `loadSettings` and write `sets`/`customCSS` with `saveSynced` (`src/lib/storage.ts`), never with `storage.local` directly. A value over sync's 8 KB per item is written to `storage.local` and removed from sync; reads merge both areas, sync first. Listen on `browser.storage.onChanged` (all areas) and ignore removals: a removal is a value moving between the two areas, and the other area gets the same value. `activated`, `showInfo` and `lastActiveSetId` are per browser and stay local.
 
-`browser.storage.session` holds `setStats`: `{ [tabId]: { [setId]: { count: number, list: string[] } } }`, each tab's match count and unique sorted values per set. It is removed when the tab closes, and the browser clears it on quit. Only the background and the popup read it; the content script sends its counts as `CH_STATS`. Versions before 2.0 kept `setStats` in `storage.local`; `onInstalled` removes it there.
+`browser.storage.session` holds `setStats`: `{ [tabId]: { [setId]: { count: number, list: string[] } } }`, each tab's match count and unique sorted values per set, and `frameStats`: `{ [tabId]: { [frameId]: … } }`, the same per frame. `setStats` is the sum of the tab's frames. Both are removed when the tab closes, and the browser clears them on quit. Only the background and the popup read them; the content script in each frame sends its own counts as `CH_STATS`. Versions before 2.0 kept `setStats` in `storage.local`; `onInstalled` removes it there.
 
 A `Set` (`SET_DEFAULTS` in `src/lib/settings.ts`):
 
@@ -90,10 +90,10 @@ Host access is optional (`optional_host_permissions`), so installing shows no wa
 
 ## Messages
 
-| Message                                 | From → to                   | What happens                                                                                                                  |
-| --------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `{ type: 'CH_STATS', stats: TabStats }` | content script → background | Stores the counts under the sender's tab in `setStats` (session storage) and sets that tab's badge (empty while deactivated). |
-| `{ type: 'CH_REFRESH' }`                | popup → content script      | Renders and counts again, so elements added since the page loaded are counted.                                                |
+| Message                                                  | From → to                   | What happens                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ type: 'CH_STATS', stats: TabStats, fresh?: boolean }` | content script → background | Stores the counts under the sender's tab and frame in `frameStats`, their sum in `setStats` (session storage), and sets that tab's badge (empty while deactivated). `fresh` from the top frame (its first report, a new page) drops the tab's other frames and sends `CH_REFRESH` to the tab. |
+| `{ type: 'CH_REFRESH' }`                                 | popup → content script      | Renders and counts again, so elements added since the page loaded are counted.                                                                                                                                                                                                                |
 
 Everything else goes through storage: the popup and the options page write settings, and the content script re-renders when one of `RENDER_KEYS` (`activated`, `customCSS`, `sets`, `showInfo`) changes. `setStats` lives in session storage, outside the render keys.
 
