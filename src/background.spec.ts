@@ -238,7 +238,22 @@ describe('site access', () => {
 		granted = ['http://*/*', 'https://*/*'];
 		await onAdded({ origins: granted });
 		expect(registered).toEqual([granted]);
-		expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: granted });
+		expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: granted, status: 'complete' });
+	});
+
+	it('handles counts while starting the script in open tabs is pending', async () => {
+		await storage.set({ activated: true, sets: [makeSet()] });
+		vi.mocked(fakeBrowser.tabs.query).mockResolvedValue([{ id: 5 }] as never);
+		vi.spyOn(fakeBrowser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+		vi.spyOn(fakeBrowser.scripting, 'insertCSS').mockResolvedValue(undefined);
+		// An injection that never finishes, like one into a page that doesn't load.
+		vi.spyOn(fakeBrowser.scripting, 'executeScript').mockReturnValue(
+			new Promise(() => {}) as never
+		);
+		void onAdded({ origins: ['http://*/*', 'https://*/*'] });
+		await report(3, {});
+		expect(await counts()).toEqual({ 3: {} });
+		expect(fakeBrowser.scripting.executeScript).toHaveBeenCalled();
 	});
 });
 

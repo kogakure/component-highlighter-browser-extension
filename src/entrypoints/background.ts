@@ -28,11 +28,9 @@ export default defineBackground(() => {
 	browser.runtime.onInstalled.addListener(sync);
 	browser.runtime.onStartup.addListener(sync);
 	browser.permissions.onRemoved.addListener(sync);
+	// Injecting runs outside the queue: it can take a while, and counts shouldn't wait for it.
 	browser.permissions.onAdded.addListener(({ origins }) =>
-		serial(async () => {
-			await syncContentScript();
-			await injectIntoOpenTabs(origins);
-		})
+		Promise.all([sync(), injectIntoOpenTabs(origins).catch((e: unknown) => console.error(e))])
 	);
 
 	browser.runtime.onInstalled.addListener(({ reason }) =>

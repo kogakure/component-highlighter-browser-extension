@@ -118,7 +118,10 @@ describe('injectIntoOpenTabs', () => {
 
 	it('starts the script in open tabs of the new sites that lack it', async () => {
 		await injectIntoOpenTabs(['http://*/*', 'https://*/*']);
-		expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: ['http://*/*', 'https://*/*'] });
+		expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({
+			url: ['http://*/*', 'https://*/*'],
+			status: 'complete'
+		});
 		expect(inject).toHaveBeenCalledExactlyOnceWith({
 			target: { tabId: 2, allFrames: true },
 			files: ['/content-scripts/content.js']
